@@ -14,7 +14,7 @@ import { isNewYear } from '../lib/season';
 
 // The launch animation starts in the system splash (drawable/splash_logo.xml): the window stands
 // still and the pointer glides in and comes to rest on its corner. This draws that last frame
-// under the splash, and MainActivity takes the splash away once it is there, at the very spot the
+// under the splash, and AppActivity takes the splash away once it is there, at the very spot the
 // splash drew it. From there it goes on: the pointer clicks, the window gives under it and springs
 // back, and the logo grows over the first real window while the desk fades away, so the app seems
 // to come up out of the window that was clicked.
@@ -267,7 +267,7 @@ function go(): void {
   startPress();
 }
 
-// MainActivity calls this as the splash goes, with where the splash drew the logo
+// AppActivity calls this as the splash goes, with where the splash drew the logo
 window.__splashDone = (box?: Box | null) => {
   if (box && box.w > 0) place(box);
   gone = true;

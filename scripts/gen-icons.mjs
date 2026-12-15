@@ -54,26 +54,31 @@ const PALETTE = {
 const MONO = 'RbPW';
 
 const W = LOGO[0].length;
-const H = LOGO.length;
 
 // farthest corner of any drawn pixel from the centre, in pixels of the map
-const REACH = Math.max(
-  ...LOGO.flatMap((row, y) =>
-    [...row].flatMap((c, x) =>
-      c === '.' ? [] : [0, 1].flatMap((dx) => [0, 1].map((dy) => Math.hypot(x + dx - W / 2, y + dy - H / 2))),
+const reach = (map) => {
+  const w = Math.max(...map.map((r) => r.length));
+  return Math.max(
+    ...map.flatMap((row, y) =>
+      [...row].flatMap((c, x) =>
+        c === '.'
+          ? []
+          : [0, 1].flatMap((dx) => [0, 1].map((dy) => Math.hypot(x + dx - w / 2, y + dy - map.length / 2))),
+      ),
     ),
-  ),
-);
+  );
+};
 
 // draw the map centred in a `size` px square, scaled by the largest whole number that keeps
 // its reach within `radius` px
-function place(size, radius, fill) {
-  const k = Math.max(1, Math.floor(radius / REACH));
-  const x0 = Math.round((size - W * k) / 2);
-  const y0 = Math.round((size - H * k) / 2);
+function place(size, radius, fill, map = LOGO) {
+  const w = Math.max(...map.map((r) => r.length));
+  const k = Math.max(1, Math.floor(radius / reach(map)));
+  const x0 = Math.round((size - w * k) / 2);
+  const y0 = Math.round((size - map.length * k) / 2);
   let out = '';
-  LOGO.forEach((row, y) => {
-    for (let x = 0; x < W;) {
+  map.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
       const c = row[x];
       let n = 1;
       while (row[x + n] === c) n++;
@@ -86,8 +91,56 @@ function place(size, radius, fill) {
   return out;
 }
 
+// The New Year icon, from 15 December to 10 January (src/lib/season.ts): the logo on the season's
+// night blue, with snow heaped over the window's bottom edge and a small snowman beside it, the same
+// as the launch screen draws them (src/ui/snowcap.ts). The app switches to it by itself
+// (SeasonIconPlugin.java)
+const NEW_YEAR_DESK = '#1F2B52';
+const SNOW = `
+...KKK....................
+...KKK....................
+..KKKKK...................
+...SSS....................
+..SKSKS...................
+..SSOSS...................
+...CCC....................
+..SSSSS...................
+.SSSKSSS..................
+.SSSSSSS..................
+.SSSKSSSKKKKK.............
+..SSSSSKSSSSSKK.....KKKK..
+KKSSSSSSSSSSSSSKKKKKSSSSKK
+SSSSSSSSSSSSSSSSSSSSSSSSSS
+hhhhhhhhhhhhhhhhhhhhhhhhhh
+`
+  .trim()
+  .split('\n');
+const SNOW_AT = [-8, 8]; // from the window's top left corner
+Object.assign(PALETTE, {
+  S: '#FFFFFF', // snow
+  h: '#B8C6DC', // snow in its own shadow
+  O: '#F08A2A', // the snowman's nose
+  C: '#D9462F', // and scarf
+});
+// the snow lies over the window's bottom edge, left of the pointer
+const SNOWY = (() => {
+  const left = -SNOW_AT[0];
+  const cols = left + W;
+  const map = LOGO.map((row) => [...('.'.repeat(left) + row.padEnd(W, '.'))]);
+  SNOW.forEach((row, j) =>
+    [...row].forEach((c, i) => {
+      const x = left + SNOW_AT[0] + i;
+      const y = SNOW_AT[1] + j;
+      if (c !== '.') map[y][x] = c;
+    }),
+  );
+  return map.map((r) => r.join('').padEnd(cols, '.'));
+})();
+const MONO_NEW_YEAR = MONO + 'ShOC';
+
 const colour = (c) => PALETTE[c];
 const mono = (c) => (MONO.includes(c) ? '#fff' : null);
+const monoNewYear = (c) => (MONO_NEW_YEAR.includes(c) ? '#fff' : null);
 
 // one proportion everywhere: an adaptive icon is a 108dp canvas of which launchers show the
 // inner 72dp, and the logo reaches 33dp out, so it spans the same share of every icon shape
@@ -100,19 +153,21 @@ const svg = (size, view, body) =>
 
 const px = (s, body) => svg(s, `0 0 ${s} ${s}`, body);
 
-const square = (s) =>
-  `<rect x="${s * INSET}" y="${s * INSET}" width="${s * (1 - 2 * INSET)}" height="${s * (1 - 2 * INSET)}" rx="${s * 6 * INSET}" fill="${DESK}"/>`;
+const square = (s, desk = DESK) =>
+  `<rect x="${s * INSET}" y="${s * INSET}" width="${s * (1 - 2 * INSET)}" height="${s * (1 - 2 * INSET)}" rx="${s * 6 * INSET}" fill="${desk}"/>`;
+const circle = (s, desk = DESK) =>
+  `<circle cx="${s / 2}" cy="${s / 2}" r="${s * (0.5 - INSET)}" fill="${desk}"/>`;
 
 const variants = {
   foreground: (s) => px(s, place(s, (s * 33) / 108, colour)),
   monochrome: (s) => px(s, place(s, (s * 33) / 108, mono)),
   legacy: (s) => px(s, square(s) + place(s, s * (1 - 2 * INSET) * SHARE, colour)),
-  round: (s) =>
-    px(
-      s,
-      `<circle cx="${s / 2}" cy="${s / 2}" r="${s * (0.5 - INSET)}" fill="${DESK}"/>` +
-        place(s, s * (1 - 2 * INSET) * SHARE, colour),
-    ),
+  round: (s) => px(s, circle(s) + place(s, s * (1 - 2 * INSET) * SHARE, colour)),
+  newYearForeground: (s) => px(s, place(s, (s * 33) / 108, colour, SNOWY)),
+  newYearMonochrome: (s) => px(s, place(s, (s * 33) / 108, monoNewYear, SNOWY)),
+  newYearLegacy: (s) =>
+    px(s, square(s, NEW_YEAR_DESK) + place(s, s * (1 - 2 * INSET) * SHARE, colour, SNOWY)),
+  newYearRound: (s) => px(s, circle(s, NEW_YEAR_DESK) + place(s, s * (1 - 2 * INSET) * SHARE, colour, SNOWY)),
   // a maskable web icon is cropped by the platform, so it's full-bleed and keeps the logo
   // inside the 40% safe circle
   maskable: (s) => px(s, `<rect width="${s}" height="${s}" fill="${DESK}"/>` + place(s, s * 0.4, colour)),
@@ -169,6 +224,10 @@ for (const [d, k] of Object.entries(DENSITIES)) {
   jobs.push([`${RES}/mipmap-${d}/ic_launcher_foreground.png`, 'foreground', 108 * k]);
   jobs.push([`${RES}/mipmap-${d}/ic_launcher_monochrome.png`, 'monochrome', 108 * k]);
   jobs.push([`${RES}/drawable-${d}/ic_stat_en.png`, 'stat', 24 * k]);
+  jobs.push([`${RES}/mipmap-${d}/ic_launcher_newyear.png`, 'newYearLegacy', 48 * k]);
+  jobs.push([`${RES}/mipmap-${d}/ic_launcher_newyear_round.png`, 'newYearRound', 48 * k]);
+  jobs.push([`${RES}/mipmap-${d}/ic_launcher_newyear_foreground.png`, 'newYearForeground', 108 * k]);
+  jobs.push([`${RES}/mipmap-${d}/ic_launcher_newyear_monochrome.png`, 'newYearMonochrome', 108 * k]);
 }
 jobs.push(['public/icon-192.png', 'legacy', 192]);
 jobs.push(['public/icon-512.png', 'legacy', 512]);
@@ -198,7 +257,7 @@ const WINDOW_SIZE = [24, 22];
 // the pointer glides in and comes to rest on its corner. The web part starts from that very frame
 // with the click and the window opening into the app. The window is centred in the icon, whose
 // units are pixels of the logo. Each colour of the pixel map is one path of 1x1 cells.
-const SPLASH_MS = 380; // MainActivity keeps the splash up this long
+const SPLASH_MS = 380; // AppActivity keeps the splash up this long
 const TIP = [POINTER_AT[0] + 0.5, POINTER_AT[1] + 0.5];
 const VIEW = 72; // the splash crops its icon to the middle two thirds
 

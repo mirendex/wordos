@@ -185,7 +185,8 @@ scripts/
   gen-icons.mjs          иконки, сплэш и логотип загрузки из одной пиксельной карты
 android/                 нативный Android-проект (Capacitor)
   app/src/main/java/dev/mirendex/diffen/
-    MainActivity.java    регистрирует плагины, передаёт сплэш веб-части
+    AppActivity.java     регистрирует плагины, передаёт сплэш веб-части
+    SeasonIconPlugin.java  меняет иконку приложения на новогоднюю на сезон
     BackGatePlugin.java  предиктивный жест «назад», синхронизирован с окнами в JS
     SplashGatePlugin.java  веб-часть сообщает, когда можно убрать сплэш
     VibePlugin.java      импульсы вибрации с заданной силой

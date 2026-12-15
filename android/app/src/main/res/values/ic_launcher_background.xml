@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#3B3560</color>
+    <!-- the New Year icon's night blue: see scripts/gen-icons.mjs -->
+    <color name="ic_launcher_newyear_background">#1F2B52</color>
 </resources>

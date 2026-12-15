@@ -185,7 +185,8 @@ scripts/
   gen-icons.mjs          icons, splash and boot logo from one pixel map
 android/                 native Android project (Capacitor)
   app/src/main/java/dev/mirendex/diffen/
-    MainActivity.java    registers the plugins, hands the splash over to the web part
+    AppActivity.java     registers the plugins, hands the splash over to the web part
+    SeasonIconPlugin.java  swaps the launcher icon for the New Year season
     BackGatePlugin.java  predictive back gesture, in sync with the window state in JS
     SplashGatePlugin.java  lets the web part say when the splash can go
     VibePlugin.java      haptic pulses with their own amplitude

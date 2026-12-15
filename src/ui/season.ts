@@ -3,7 +3,13 @@ import { isNewYear } from '../lib/season';
 // puts the New Year look on the page when the date is in season: see src/styles/newyear.css
 function apply(): void {
   const root = document.documentElement;
-  root.classList.toggle('newyear', isNewYear(new Date()));
+  const newYear = isNewYear(new Date());
+  root.classList.toggle('newyear', newYear);
+  // on Android the launcher icon follows too, swapped once the app leaves the screen
+  // (SeasonIconPlugin.java)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const P = (window as any).Capacitor && (window as any).Capacitor.Plugins;
+  if (P && P.SeasonIcon) P.SeasonIcon.set({ newYear }).catch(() => {});
   // the browser's bar follows the desktop's colour, whichever look is on
   const desk = getComputedStyle(root).getPropertyValue('--desk').trim();
   if (desk) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', desk);

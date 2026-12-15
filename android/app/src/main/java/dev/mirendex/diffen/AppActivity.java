@@ -11,7 +11,7 @@ import androidx.core.splashscreen.SplashScreenViewProvider;
 import com.getcapacitor.BridgeActivity;
 import java.util.Locale;
 
-public class MainActivity extends BridgeActivity {
+public class AppActivity extends BridgeActivity {
     private static final long SPLASH_MS = 380; // as long as the animation in drawable/splash_logo.xml
     private static final long SPLASH_MAX_MS = 2000; // if the web part never says it is ready
 
@@ -31,7 +31,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BackGatePlugin.class);
         registerPlugin(VibePlugin.class);
         registerPlugin(SplashGatePlugin.class);
+        registerPlugin(SeasonIconPlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    // The launcher icon is swapped for the season once the app is off the screen, where Android
+    // closing it for the swap goes unseen
+    @Override
+    public void onStop() {
+        super.onStop();
+        SeasonIconPlugin.apply(this);
     }
 
     // Tells the web part where the logo is on screen, so its frame lands on the splash's to the
