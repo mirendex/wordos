@@ -67,6 +67,31 @@ let marqPend: { x: number; y: number } | null = null;
 let drag: { w: Win; dx: number; dy: number } | null = null;
 let resize: { w: Win; startX: number; startY: number; startW: number; startH: number } | null = null;
 let ipress: ReturnType<typeof setTimeout> | null = null;
+let ipressAt: { x: number; y: number } | null = null;
+// a finger held on an icon never stays perfectly still, and the screen reports every tiny shift as
+// a move: shifts this small still count as holding, so the long press can pick the icon up
+const SLOP = 10;
+
+function pressStart(ic: HTMLElement, x: number, y: number, then?: () => void): void {
+  ipressAt = { x, y };
+  ipress = setTimeout(() => {
+    ipress = null;
+    ipressAt = null;
+    startIconDrag(ic.dataset.icon!, ic, x, y);
+    then?.();
+  }, 380);
+}
+
+// true while the finger is still within the slop of where the press started
+function pressHeld(x: number, y: number): boolean {
+  return !!ipressAt && Math.hypot(x - ipressAt.x, y - ipressAt.y) <= SLOP;
+}
+
+function pressCancel(): void {
+  if (ipress) clearTimeout(ipress);
+  ipress = null;
+  ipressAt = null;
+}
 let lastX = 0;
 
 function startWindowDrag(w: Win, cx: number, cy: number): void {
@@ -139,6 +164,11 @@ function marqEnd(): void {
 }
 
 export function installGestures(): void {
+  // holding a finger on an icon is how it gets picked up, so the phone's own long-press menu must
+  // not take that touch away from it
+  document.addEventListener('contextmenu', (e) => {
+    if ((e.target as HTMLElement).closest?.('[data-icon]')) e.preventDefault();
+  });
   document.addEventListener(
     'touchstart',
     (e) => {
@@ -185,11 +215,7 @@ export function installGestures(): void {
       const ic = target.closest('[data-icon]') as HTMLElement | null;
       if (!ic) return;
       const t = e.touches[0];
-      ipress = setTimeout(() => {
-        ipress = null;
-        startIconDrag(ic.dataset.icon!, ic, t.clientX, t.clientY);
-        haptic('grab');
-      }, 380);
+      pressStart(ic, t.clientX, t.clientY, () => haptic('grab'));
     },
     { passive: false },
   );
@@ -240,8 +266,11 @@ export function installGestures(): void {
         return;
       }
       if (ipress) {
-        clearTimeout(ipress);
-        ipress = null;
+        if (pressHeld(e.touches[0].clientX, e.touches[0].clientY)) {
+          e.preventDefault();
+          return;
+        }
+        pressCancel();
       }
       if (!isIconDragging()) return;
       const t = e.touches[0];
@@ -278,10 +307,7 @@ export function installGestures(): void {
       sdrag = null;
       return;
     }
-    if (ipress) {
-      clearTimeout(ipress);
-      ipress = null;
-    }
+    pressCancel();
     if (isIconDragging()) {
       const moved = endIconDrag();
       if (moved) e.preventDefault();
@@ -313,10 +339,7 @@ export function installGestures(): void {
       sdrag = null;
       return;
     }
-    if (ipress) {
-      clearTimeout(ipress);
-      ipress = null;
-    }
+    pressCancel();
     if (isIconDragging()) endIconDrag();
   });
 
@@ -344,10 +367,7 @@ export function installGestures(): void {
     }
     const ic = target.closest('[data-icon]') as HTMLElement | null;
     if (ic) {
-      ipress = setTimeout(() => {
-        ipress = null;
-        startIconDrag(ic.dataset.icon!, ic, e.clientX, e.clientY);
-      }, 380);
+      pressStart(ic, e.clientX, e.clientY);
       return;
     }
     const rk = target.closest('[data-resizek]') as HTMLElement | null;
@@ -385,8 +405,8 @@ export function installGestures(): void {
       return;
     }
     if (ipress) {
-      clearTimeout(ipress);
-      ipress = null;
+      if (pressHeld(e.clientX, e.clientY)) return;
+      pressCancel();
     }
     if (isIconDragging()) {
       moveIconDrag(e.clientX, e.clientY);
@@ -414,10 +434,7 @@ export function installGestures(): void {
     if (drag || resize) paint();
     drag = null;
     resize = null;
-    if (ipress) {
-      clearTimeout(ipress);
-      ipress = null;
-    }
+    pressCancel();
     if (isIconDragging()) endIconDrag();
   });
 }
