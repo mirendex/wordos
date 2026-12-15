@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the system draws this splash itself, so the New Year one names its own colour and logo in
+         the platform's attributes too -->
+    <style name="AppTheme.NoActionBarLaunch.NewYear">
+        <item name="android:background">@drawable/splash_newyear</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_newyear_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_newyear</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_newyear_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo_newyear</item>
+    </style>
+</resources>

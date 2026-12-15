@@ -35,6 +35,10 @@
   width: 100%;
   height: auto;
 }
+/* shown from the start where the splash already drew it */
+.boot-snow.on {
+  opacity: 1;
+}
 @media (prefers-reduced-motion: reduce) {
   .boot-snow {
     opacity: 1;

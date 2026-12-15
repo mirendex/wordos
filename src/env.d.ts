@@ -8,7 +8,7 @@ declare module '*.txt?raw' {
 interface Window {
   __appBack?: () => boolean;
   __splashGone?: boolean;
-  __splashDone?: (box?: { x: number; y: number; w: number; h: number } | null) => void;
+  __splashDone?: (box?: { x: number; y: number; w: number; h: number } | null, snowy?: boolean) => void;
   storage?: {
     get(key: string): Promise<{ key: string; value: string } | null>;
     set(key: string, value: string): Promise<{ key: string; value: string }>;

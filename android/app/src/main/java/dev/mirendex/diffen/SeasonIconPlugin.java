@@ -1,8 +1,11 @@
 package dev.mirendex.diffen;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
+import android.os.Build;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -12,7 +15,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /**
  * The launcher icon for the season. The web part keeps the season's dates (src/lib/season.ts) and
  * says here which icon is due; AppActivity swaps it once the app leaves the screen. The two icons
- * are two entries for the same activity in AndroidManifest.xml, and only one of them is on.
+ * are two entries for the same activity in AndroidManifest.xml, and only one of them is on. The
+ * splash follows too where Android lets an app pick it (13 and later): the pick holds for the next
+ * launches, and what was picked last is kept here so AppActivity knows which splash it is under.
  */
 @CapacitorPlugin(name = "SeasonIcon")
 public class SeasonIconPlugin extends Plugin {
@@ -22,6 +27,15 @@ public class SeasonIconPlugin extends Plugin {
 
     // what the web part asked for last; nothing changes until it has said
     private static volatile Boolean newYearDue = null;
+
+    private static final String PREFS = "season";
+    private static final String SPLASH_NEW_YEAR = "splashNewYear";
+
+    // whether the splash on screen now is the New Year one
+    static boolean newYearSplash(Context ctx) {
+        return Build.VERSION.SDK_INT >= 33 &&
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(SPLASH_NEW_YEAR, false);
+    }
 
     @PluginMethod
     public void set(PluginCall call) {
@@ -53,6 +67,16 @@ public class SeasonIconPlugin extends Plugin {
             }
         } catch (RuntimeException e) {
             // the icon stays as it is; the app works the same either way
+        }
+        if (Build.VERSION.SDK_INT >= 33 && ctx instanceof Activity && newYear != newYearSplash(ctx)) {
+            try {
+                ((Activity) ctx).getSplashScreen()
+                    .setSplashScreenTheme(newYear ? R.style.AppTheme_NoActionBarLaunch_NewYear : Resources.ID_NULL);
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(SPLASH_NEW_YEAR, newYear).apply();
+            } catch (RuntimeException e) {
+                // the splash stays as it is
+            }
         }
     }
 

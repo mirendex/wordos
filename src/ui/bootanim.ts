@@ -90,7 +90,8 @@ function showBoot(): void {
   el = document.createElement('div');
   el.id = 'boot';
   // in the New Year season snow lies against the window with a snowman beside it, appearing with the
-  // click: the splash has none, so it is not there at the moment the splash hands over
+  // click. Where the splash already drew it (Android 13 and later, from the second launch in the
+  // season) it is there from the start: see __splashDone
   const snow = isNewYear(new Date())
     ? `<div class="boot-snow" style="left:${pct(SNOW_X, BOOT_COLS)};top:${pct(SNOW_Y, BOOT_ROWS)};width:${pct(SNOW_COLS, BOOT_COLS)}">${SNOW_SVG}</div>`
     : '';
@@ -165,8 +166,8 @@ function startPress(): void {
     easing: 'cubic-bezier(0.3, 0, 0.2, 1)',
     fill: 'forwards',
   });
-  const snow = o.querySelector('.boot-snow');
-  if (snow)
+  const snow = o.querySelector<HTMLElement>('.boot-snow');
+  if (snow && !snow.classList.contains('on'))
     snow.animate(
       [
         { transform: 'translateY(15%)', opacity: 0 },
@@ -268,8 +269,10 @@ function go(): void {
 }
 
 // AppActivity calls this as the splash goes, with where the splash drew the logo
-window.__splashDone = (box?: Box | null) => {
+window.__splashDone = (box?: Box | null, snowy?: boolean) => {
   if (box && box.w > 0) place(box);
+  // the splash drew the snow, so it stays as the splash goes
+  if (snowy) el?.querySelector('.boot-snow')?.classList.add('on');
   gone = true;
   go();
 };

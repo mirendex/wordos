@@ -21,4 +21,12 @@
         <item name="windowSplashScreenAnimationDuration">380</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
+
+    <!-- the splash in the New Year season, the logo with snow on the season's desk colour. It can
+         only be chosen while the app runs, for its next launches (SeasonIconPlugin) -->
+    <style name="AppTheme.NoActionBarLaunch.NewYear">
+        <item name="android:background">@drawable/splash_newyear</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_newyear_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_newyear</item>
+    </style>
 </resources>

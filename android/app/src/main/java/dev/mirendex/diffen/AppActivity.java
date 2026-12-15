@@ -14,6 +14,13 @@ import java.util.Locale;
 public class AppActivity extends BridgeActivity {
     private static final long SPLASH_MS = 380; // as long as the animation in drawable/splash_logo.xml
     private static final long SPLASH_MAX_MS = 2000; // if the web part never says it is ready
+    // the logo in pixels of its map (scripts/gen-icons.mjs), and how far the New Year splash's snow
+    // reaches past it on the left
+    private static final int LOGO_COLS = 27;
+    private static final int LOGO_ROWS = 25;
+    private static final int SNOW_LEFT = 8;
+
+    private boolean newYearSplash = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -21,6 +28,7 @@ public class AppActivity extends BridgeActivity {
         // the logo, and the web part plays the rest from that frame. So the splash stays up until
         // its animation is over and the web part has drawn the same frame under it.
         SplashGatePlugin.ready = false;
+        newYearSplash = SeasonIconPlugin.newYearSplash(this);
         final long start = SystemClock.uptimeMillis();
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> {
@@ -53,7 +61,7 @@ public class AppActivity extends BridgeActivity {
         }
         String box = logoBox(splash.getIconView(), web);
         web.evaluateJavascript(
-            "window.__splashGone=true;window.__splashDone&&window.__splashDone(" + box + ")",
+            "window.__splashGone=true;window.__splashDone&&window.__splashDone(" + box + "," + newYearSplash + ")",
             v -> web.postOnAnimation(() -> web.postOnAnimation(splash::remove))
         );
     }
@@ -79,6 +87,12 @@ public class AppActivity extends BridgeActivity {
             top = drawn[1];
             right = drawn[2];
             bottom = drawn[3];
+            if (newYearSplash) {
+                // the snow drawn left of the window is not part of the logo's box
+                float u = (bottom - top) / LOGO_ROWS;
+                left += SNOW_LEFT * u;
+                right = left + LOGO_COLS * u;
+            }
         } else {
             // 72 units across; the 24 x 22 window is centred, the pointer reaches 3 past it
             float u = w / 72f;
