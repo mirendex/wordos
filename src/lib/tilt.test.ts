@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ease, lean, wrap } from './tilt';
+import { ease, lean, leanFromGravity, wrap } from './tilt';
 
 describe('lean', () => {
   it('does nothing while the phone is held about straight', () => {
     expect(lean(0, 0)).toBe(0);
-    expect(lean(4.9, 0)).toBe(0);
-    expect(lean(-5, 0)).toBe(0);
+    expect(lean(2.9, 0)).toBe(0);
+    expect(lean(-3, 0)).toBe(0);
   });
   it('follows the side the phone leans to', () => {
     expect(lean(30, 0)).toBeGreaterThan(0);
@@ -13,9 +13,12 @@ describe('lean', () => {
     expect(lean(-30, 0)).toBeCloseTo(-lean(30, 0));
   });
   it('grows with the lean and stops growing at full speed', () => {
-    expect(lean(20, 0)).toBeLessThan(lean(40, 0));
-    expect(lean(65, 0)).toBeCloseTo(1);
+    expect(lean(10, 0)).toBeLessThan(lean(25, 0));
+    expect(lean(40, 0)).toBeCloseTo(1);
     expect(lean(89, 0)).toBeCloseTo(1);
+  });
+  it('shows plainly at the lean a phone is usually held at', () => {
+    expect(lean(15, 0)).toBeGreaterThan(0.4);
   });
   it('turns round on an upside-down screen', () => {
     expect(lean(30, 180)).toBeCloseTo(-lean(30, 0));
@@ -27,6 +30,22 @@ describe('lean', () => {
     expect(lean(null, 0)).toBe(0);
     expect(lean(undefined, 0)).toBe(0);
     expect(lean(NaN, 0)).toBe(0);
+  });
+});
+
+describe('leanFromGravity', () => {
+  it('reads a phone held straight up as no lean', () => {
+    expect(leanFromGravity(0, 9.81, 0)).toBeCloseTo(0);
+  });
+  it('reads the right edge down as a lean to the right', () => {
+    const a = (30 * Math.PI) / 180;
+    expect(leanFromGravity(-9.81 * Math.sin(a), 9.81 * Math.cos(a), 0)).toBeCloseTo(30);
+    expect(leanFromGravity(9.81 * Math.sin(a), 9.81 * Math.cos(a), 0)).toBeCloseTo(-30);
+  });
+  it('gives nothing without a reading or while the phone is shaken', () => {
+    expect(leanFromGravity(null, 9.81, 0)).toBeNull();
+    expect(leanFromGravity(0, 0, 0)).toBeNull();
+    expect(leanFromGravity(0, 30, 0)).toBeNull();
   });
 });
 
