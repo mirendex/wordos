@@ -1,10 +1,12 @@
 import { ease, lean, leanFromGravity, wrap } from '../lib/tilt';
 
-// in the New Year theme the snow is carried sideways the way the phone leans. The fall and the
-// sway stay in CSS (styles/newyear.css); here only the sideways drift is kept, per layer, in
-// --ny-drift-* on the desktop. The sensor is listened to only while the theme is on, the app is on
-// screen and motion is welcome; without a sensor, or where it needs a permission, nothing changes
-// and the snow falls straight as before
+// in the New Year theme the snow is carried sideways the way the phone or tablet leans, held
+// upright or sideways. The fall and the sway stay in CSS (styles/newyear.css); here only the
+// sideways drift is kept, per layer, in --ny-drift-* on the desktop. In the Android app the lean
+// comes from the app's own sensor reading (TiltPlugin.java), since the web view's motion events
+// don't reach the page on every phone; in a browser it comes from those events. The sensor is read
+// only while the theme is on, the app is on screen and motion is welcome; without a sensor, or
+// where it needs a permission, nothing changes and the snow falls straight as before
 
 // tile width of each layer, so the drift can wrap round, and how fast it drifts at full lean in
 // css px a second, four times as fast as it falls: nearer flakes fall faster and are carried faster
@@ -25,16 +27,36 @@ let speed = 0;
 const at = LAYERS.map(() => 0);
 let frame = 0;
 let last = 0;
-// once the orientation sensor has given a reading the accelerometer is no longer needed
+// once the orientation sensor has given a reading the accelerometer is needed only on a sideways
+// screen, where the orientation sensor's left-right isn't the screen's
 let oriented = false;
 
-function supported(): boolean {
+// the app's own sensor reading, where the page runs in the Android app
+interface TiltNative {
+  start(): Promise<{ sensor?: boolean }>;
+  stop(): Promise<void>;
+  addListener(event: 'lean', cb: (e: { deg?: number }) => void): Promise<unknown> | unknown;
+}
+function native(): TiltNative | null {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const P = (window as any).Capacitor && (window as any).Capacitor.Plugins;
+  return P && P.Tilt && typeof P.Tilt.start === 'function' ? (P.Tilt as TiltNative) : null;
+}
+// 'native' once the app's sensor is known to work, 'web' once it is known not to
+let source: 'native' | 'web' | null = null;
+let nativeHooked = false;
+
+// the sideways drift can be drawn: the sway has to be a registered property for the drift to be
+// added to it
+function drawable(): boolean {
+  return typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function';
+}
+
+function webSupported(): boolean {
   if (typeof DeviceOrientationEvent === 'undefined') return false;
   // where the sensor needs a permission (iPhone) the snow keeps falling straight rather than ask
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') return false;
-  // the sway has to be a registered property for the drift to be added to it
-  return typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function';
+  return typeof (DeviceOrientationEvent as any).requestPermission !== 'function';
 }
 
 function angle(): number {
@@ -57,36 +79,84 @@ function step(t: number): void {
   frame = speed !== 0 || want !== 0 ? requestAnimationFrame(step) : 0;
 }
 
-// gamma is the left-right lean in degrees, to the right positive
-function follow(gamma: number): void {
+// deg is the screen's left-right lean in degrees, to the right positive
+function follow(deg: number): void {
   document.documentElement.classList.add('tilt');
-  want = lean(gamma, angle());
+  want = lean(deg, 0);
   if (!frame && (want !== 0 || speed !== 0)) {
     last = 0;
     frame = requestAnimationFrame(step);
   }
 }
 
-function onOrient(e: DeviceOrientationEvent): void {
-  if (e.gamma == null) return;
-  oriented = true;
-  follow(e.gamma);
+function upright(): boolean {
+  const a = ((angle() % 360) + 360) % 360;
+  return a === 0 || a === 180;
 }
 
-// phones without an orientation sensor still have an accelerometer, which feels which way is down
+function onOrient(e: DeviceOrientationEvent): void {
+  if (e.gamma == null || !upright()) return;
+  oriented = true;
+  const a = ((angle() % 360) + 360) % 360;
+  follow(a === 180 ? -e.gamma : e.gamma);
+}
+
+// phones without an orientation sensor still have an accelerometer, which feels which way is down;
+// it also gives the lean of a sideways screen
 function onMotion(e: DeviceMotionEvent): void {
-  if (oriented) return;
+  if (oriented && upright()) return;
   const a = e.accelerationIncludingGravity;
-  const g = a && leanFromGravity(a.x, a.y, a.z);
+  const g = a && leanFromGravity(a.x, a.y, a.z, angle());
   if (g != null) follow(g);
+}
+
+function onNative(e: { deg?: number }): void {
+  if (source === 'native' && listening && typeof e.deg === 'number') follow(e.deg);
+}
+
+function listenWeb(): void {
+  window.addEventListener('deviceorientation', onOrient);
+  window.addEventListener('devicemotion', onMotion);
+}
+
+function start(): void {
+  listening = true;
+  const n = native();
+  if (!n || source === 'web') {
+    if (webSupported()) listenWeb();
+    return;
+  }
+  if (!nativeHooked) {
+    nativeHooked = true;
+    Promise.resolve(n.addListener('lean', onNative)).catch(() => {});
+  }
+  n.start()
+    .then((r) => {
+      if (r && r.sensor) {
+        source = 'native';
+        if (!listening) n.stop().catch(() => {});
+        return;
+      }
+      throw new Error('no sensor');
+    })
+    .catch(() => {
+      // the app's reading isn't there: fall back to the web view's own events
+      source = 'web';
+      if (listening && webSupported()) listenWeb();
+    });
 }
 
 function stop(): void {
   if (listening) {
     window.removeEventListener('deviceorientation', onOrient);
     window.removeEventListener('devicemotion', onMotion);
+    if (source === 'native')
+      native()
+        ?.stop()
+        .catch(() => {});
   }
   listening = false;
+  oriented = false;
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   want = 0;
@@ -103,13 +173,9 @@ function reset(): void {
 }
 
 function sync(): void {
-  const on = season && !motion.matches && supported();
+  const on = season && !motion.matches && drawable();
   if (on && !document.hidden) {
-    if (!listening) {
-      window.addEventListener('deviceorientation', onOrient);
-      window.addEventListener('devicemotion', onMotion);
-    }
-    listening = true;
+    if (!listening) start();
     return;
   }
   // away from the screen the snow keeps where it drifted to and starts from rest on return

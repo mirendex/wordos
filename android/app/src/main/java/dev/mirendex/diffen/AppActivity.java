@@ -40,6 +40,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(VibePlugin.class);
         registerPlugin(SplashGatePlugin.class);
         registerPlugin(SeasonIconPlugin.class);
+        registerPlugin(TiltPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

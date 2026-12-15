@@ -42,6 +42,21 @@ describe('leanFromGravity', () => {
     expect(leanFromGravity(-9.81 * Math.sin(a), 9.81 * Math.cos(a), 0)).toBeCloseTo(30);
     expect(leanFromGravity(9.81 * Math.sin(a), 9.81 * Math.cos(a), 0)).toBeCloseTo(-30);
   });
+  it('reads the lean of the screen as shown when it is turned sideways or upside down', () => {
+    const a = (30 * Math.PI) / 180;
+    const s = 9.81 * Math.sin(a);
+    const c = 9.81 * Math.cos(a);
+    // turned a quarter to the left (landscape): the screen's right edge is the device's bottom
+    expect(leanFromGravity(0, s, c, 90)).toBeCloseTo(30);
+    expect(leanFromGravity(0, -s, c, 90)).toBeCloseTo(-30);
+    // turned a quarter to the right: the screen's right edge is the device's top
+    expect(leanFromGravity(0, -s, c, 270)).toBeCloseTo(30);
+    expect(leanFromGravity(0, -s, c, -90)).toBeCloseTo(30);
+    // upside down
+    expect(leanFromGravity(s, -c, 0, 180)).toBeCloseTo(30);
+    // lying flat on a table it leans nowhere
+    expect(leanFromGravity(0, 0, 9.81, 90)).toBeCloseTo(0);
+  });
   it('gives nothing without a reading or while the phone is shaken', () => {
     expect(leanFromGravity(null, 9.81, 0)).toBeNull();
     expect(leanFromGravity(0, 0, 0)).toBeNull();
