@@ -1,4 +1,5 @@
 import { playBoot } from './ui/bootanim';
+import { installSeason } from './ui/season';
 import './ui/render';
 import { load, S, WINS } from './core/persist';
 import { paint } from './core/paint';
@@ -15,6 +16,8 @@ import { installWarm } from './services/warm';
 import { installUpdateCheck } from './services/update';
 import { newDay } from './domain/today';
 
+// before the launch animation, so it already plays in the season's colours
+installSeason();
 installGestures();
 installKeyboard();
 installActions();

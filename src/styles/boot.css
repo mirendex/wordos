@@ -21,6 +21,25 @@
   width: 100%;
   height: auto;
 }
+/* the New Year snow and snowman by the logo: see src/ui/snowcap.ts. Hidden until the click */
+.boot-win {
+  position: relative;
+}
+.boot-snow {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.boot-snow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-snow {
+    opacity: 1;
+  }
+}
 .boot-ptr {
   position: absolute;
   inset: 0;

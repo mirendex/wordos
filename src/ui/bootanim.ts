@@ -9,6 +9,8 @@ import {
   BOOT_WINDOW,
 } from './bootlogo';
 import { spring } from './spring';
+import { SNOW_COLS, SNOW_SVG, SNOW_X, SNOW_Y } from './snowcap';
+import { isNewYear } from '../lib/season';
 
 // The launch animation starts in the system splash (drawable/splash_logo.xml): the window stands
 // still and the pointer glides in and comes to rest on its corner. This draws that last frame
@@ -87,8 +89,13 @@ function guessBox(): Box {
 function showBoot(): void {
   el = document.createElement('div');
   el.id = 'boot';
+  // in the New Year season snow lies against the window with a snowman beside it, appearing with the
+  // click: the splash has none, so it is not there at the moment the splash hands over
+  const snow = isNewYear(new Date())
+    ? `<div class="boot-snow" style="left:${pct(SNOW_X, BOOT_COLS)};top:${pct(SNOW_Y, BOOT_ROWS)};width:${pct(SNOW_COLS, BOOT_COLS)}">${SNOW_SVG}</div>`
+    : '';
   el.innerHTML =
-    `<div class="boot-logo"><div class="boot-win">${BOOT_WINDOW}</div>` +
+    `<div class="boot-logo"><div class="boot-win">${BOOT_WINDOW}${snow}</div>` +
     `<div class="boot-ptr">${BOOT_POINTER}</div>` +
     `<div class="boot-ring" style="left:${pct(BOOT_TIP[0], BOOT_COLS)};top:${pct(BOOT_TIP[1], BOOT_ROWS)}"></div></div>`;
   document.body.appendChild(el);
@@ -158,6 +165,15 @@ function startPress(): void {
     easing: 'cubic-bezier(0.3, 0, 0.2, 1)',
     fill: 'forwards',
   });
+  const snow = o.querySelector('.boot-snow');
+  if (snow)
+    snow.animate(
+      [
+        { transform: 'translateY(15%)', opacity: 0 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' },
+    );
   ring.animate(
     [
       { transform: 'translate(-50%, -50%) scale(0.2)', opacity: 1 },

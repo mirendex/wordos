@@ -1,0 +1,20 @@
+import { isNewYear } from '../lib/season';
+
+// puts the New Year look on the page when the date is in season: see src/styles/newyear.css
+function apply(): void {
+  const root = document.documentElement;
+  root.classList.toggle('newyear', isNewYear(new Date()));
+  // the browser's bar follows the desktop's colour, whichever look is on
+  const desk = getComputedStyle(root).getPropertyValue('--desk').trim();
+  if (desk) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', desk);
+}
+
+// the app can stay open for days, so the date is looked at again whenever it comes back to the
+// screen and once an hour while it is on it
+export function installSeason(): void {
+  apply();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) apply();
+  });
+  setInterval(apply, 60 * 60 * 1000);
+}
