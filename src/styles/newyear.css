@@ -99,6 +99,55 @@ html.newyear #desk::before {
   }
 }
 
+/* on a phone the snow is carried sideways the way the phone leans (ui/tilt.ts). The sway then goes
+   through --ny-sway, so the drift the script keeps in --ny-drift-* can be added on top of it. The
+   drift stays within one tile's width, so each layer reaches one tile further to the left and the
+   pattern still lines up, as the tile repeats */
+@property --ny-sway {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+html.newyear.tilt #wins::before {
+  left: calc(-300px - 16px);
+  animation-name: ny-fall-far, ny-tilt-far;
+  transform: translateX(calc(var(--ny-sway) + var(--ny-drift-far, 0px)));
+}
+html.newyear.tilt #desk::after {
+  left: calc(-380px - 16px);
+  animation-name: ny-fall-mid, ny-tilt-mid;
+  transform: translateX(calc(var(--ny-sway) + var(--ny-drift-mid, 0px)));
+}
+html.newyear.tilt #desk::before {
+  left: calc(-460px - 16px);
+  animation-name: ny-fall-near, ny-tilt-near;
+  transform: translateX(calc(var(--ny-sway) + var(--ny-drift-near, 0px)));
+}
+@keyframes ny-tilt-far {
+  from {
+    --ny-sway: -3px;
+  }
+  to {
+    --ny-sway: 3px;
+  }
+}
+@keyframes ny-tilt-mid {
+  from {
+    --ny-sway: -5px;
+  }
+  to {
+    --ny-sway: 5px;
+  }
+}
+@keyframes ny-tilt-near {
+  from {
+    --ny-sway: -8px;
+  }
+  to {
+    --ny-sway: 8px;
+  }
+}
+
 /* snowdrifts along the bottom of the desktop with a snowman and a tree, behind the icons and over
    the falling snow, so the snow goes down behind them */
 html.newyear #icons::before {
@@ -162,6 +211,9 @@ html.newyear #taskbar .clock::before {
   html.newyear #wins::before,
   html.newyear #desk::after,
   html.newyear #desk::before,
+  html.newyear.tilt #wins::before,
+  html.newyear.tilt #desk::after,
+  html.newyear.tilt #desk::before,
   html.newyear #icons::after {
     animation: none;
   }
