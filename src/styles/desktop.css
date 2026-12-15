@@ -573,6 +573,10 @@ textarea.ta {
 }
 #taskbar .clock {
   margin-left: 0;
+  /* the clock keeps its width and one line when the taskbar is full of windows: the window buttons
+     give way instead (in the New Year theme a tree stands beside the time) */
+  flex: none;
+  white-space: nowrap;
   border-left: 2px solid var(--ink);
   padding-left: 9px;
 }
