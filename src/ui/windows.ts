@@ -1,7 +1,6 @@
 import { haptic } from '../platform/haptics';
 import { paint } from '../core/paint';
 import { WKEY } from '../core/keys';
-import { openBox } from '../lib/winbox';
 
 export interface Win {
   key: string;
@@ -20,9 +19,6 @@ export interface Win {
 
 export const MIN_WIN_W = 280;
 export const MIN_WIN_H = 200;
-
-// a screen worked by finger: a tablet gets larger windows nearer the middle (lib/winbox.ts)
-const touch = matchMedia('(pointer: coarse)');
 
 let W: Win[] = [];
 let z = 10;
@@ -202,13 +198,16 @@ export function open(app: string, data?: any): void {
   }
   pushNav();
   haptic('open');
-  const box = openBox(window.innerWidth, window.innerHeight, W.length, touch.matches, app === 'about');
+  const n = W.length;
   W.push({
     key: app + ':' + ((data && data.id) || ''),
     app,
     data: data || {},
     z: ++z,
-    ...box,
+    x: 40 + n * 26,
+    y: 24 + n * 22,
+    w: 480,
+    h: app === 'about' ? 320 : 460,
   });
   paint();
   syncBackGate();
