@@ -2,7 +2,8 @@ import { ease, lean, leanFromGravity, wrap } from '../lib/tilt';
 
 // in the New Year theme the snow is carried sideways the way the phone or tablet leans, held
 // upright or sideways. The fall and the sway stay in CSS (styles/newyear.css); here only the
-// sideways drift is kept, per layer, in --ny-drift-* on the desktop. In the Android app the lean
+// sideways drift is kept, per layer, and set as a transform on that layer's holder in #snow, so
+// each frame moves three elements and nothing else on the page is restyled. In the Android app the lean
 // comes from the app's own sensor reading (TiltPlugin.java), since the web view's motion events
 // don't reach the page on every phone; in a browser it comes from those events. The sensor is read
 // only while the theme is on, the app is on screen and motion is welcome; without a sensor, or
@@ -11,9 +12,9 @@ import { ease, lean, leanFromGravity, wrap } from '../lib/tilt';
 // tile width of each layer, so the drift can wrap round, and how fast it drifts at full lean in
 // css px a second, four times as fast as it falls: nearer flakes fall faster and are carried faster
 const LAYERS = [
-  { name: '--ny-drift-far', tile: 300, speed: 24 },
-  { name: '--ny-drift-mid', tile: 380, speed: 40 },
-  { name: '--ny-drift-near', tile: 460, speed: 64 },
+  { name: 'far', tile: 300, speed: 24 },
+  { name: 'mid', tile: 380, speed: 40 },
+  { name: 'near', tile: 460, speed: 64 },
 ];
 // seconds the drift takes to catch up with the lean, so it speeds up and slows down softly
 const TAU = 0.6;
@@ -46,10 +47,9 @@ function native(): TiltNative | null {
 let source: 'native' | 'web' | null = null;
 let nativeHooked = false;
 
-// the sideways drift can be drawn: the sway has to be a registered property for the drift to be
-// added to it
-function drawable(): boolean {
-  return typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function';
+// each layer's holder in #snow (index.html), which the drift moves sideways
+function holders(): (HTMLElement | null)[] {
+  return LAYERS.map((l) => document.querySelector<HTMLElement>(`#snow > .${l.name}`));
 }
 
 function webSupported(): boolean {
@@ -70,10 +70,11 @@ function step(t: number): void {
   last = t;
   speed = ease(speed, want, dt, TAU);
   if (want === 0 && Math.abs(speed) < 0.002) speed = 0;
-  const desk = document.getElementById('desk');
+  const h = holders();
   LAYERS.forEach((l, i) => {
     at[i] = wrap(at[i] + speed * l.speed * dt, l.tile);
-    desk?.style.setProperty(l.name, `${at[i].toFixed(2)}px`);
+    const el = h[i];
+    if (el) el.style.transform = `translate3d(${at[i].toFixed(2)}px, 0, 0)`;
   });
   // the loop runs only while the snow is drifting or still slowing down
   frame = speed !== 0 || want !== 0 ? requestAnimationFrame(step) : 0;
@@ -165,15 +166,15 @@ function stop(): void {
 
 function reset(): void {
   document.documentElement.classList.remove('tilt');
-  const desk = document.getElementById('desk');
-  LAYERS.forEach((l, i) => {
+  const h = holders();
+  LAYERS.forEach((_, i) => {
     at[i] = 0;
-    desk?.style.removeProperty(l.name);
+    h[i]?.style.removeProperty('transform');
   });
 }
 
 function sync(): void {
-  const on = season && !motion.matches && drawable();
+  const on = season && !motion.matches;
   if (on && !document.hidden) {
     if (!listening) start();
     return;
