@@ -1,4 +1,5 @@
 import { isNewYear } from '../lib/season';
+import { setSnow } from './snow';
 import { setTilt } from './tilt';
 
 // puts the New Year look on the page when the date is in season: see src/styles/newyear.css
@@ -6,6 +7,7 @@ function apply(): void {
   const root = document.documentElement;
   const newYear = isNewYear(new Date());
   root.classList.toggle('newyear', newYear);
+  setSnow(newYear);
   setTilt(newYear);
   // on Android the launcher icon follows too, swapped once the app leaves the screen
   // (SeasonIconPlugin.java)

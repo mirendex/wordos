@@ -1,13 +1,13 @@
 import { ease, lean, leanFromGravity, wrap } from '../lib/tilt';
+import { setDrift } from './snow';
 
 // in the New Year theme the snow is carried sideways the way the phone or tablet leans, held
-// upright or sideways. The fall and the sway stay in CSS (styles/newyear.css); here only the
-// sideways drift is kept, per layer, and set as a transform on that layer's holder in #snow, so
-// each frame moves three elements and nothing else on the page is restyled. In the Android app the lean
-// comes from the app's own sensor reading (TiltPlugin.java), since the web view's motion events
-// don't reach the page on every phone; in a browser it comes from those events. The sensor is read
-// only while the theme is on, the app is on screen and motion is welcome; without a sensor, or
-// where it needs a permission, nothing changes and the snow falls straight as before
+// upright or sideways. The snow is drawn by ui/snow.ts; here only the sideways drift is kept, per
+// layer, and handed to it for its next frame. In the Android app the lean comes from the app's own
+// sensor reading (TiltPlugin.java), since the web view's motion events don't reach the page on
+// every phone; in a browser it comes from those events. The sensor is read only while the theme is
+// on, the app is on screen and motion is welcome; without a sensor, or where it needs a
+// permission, nothing changes and the snow falls straight as before
 
 // tile width of each layer, so the drift can wrap round, and how fast it drifts at full lean in
 // css px a second, four times as fast as it falls: nearer flakes fall faster and are carried faster
@@ -47,11 +47,6 @@ function native(): TiltNative | null {
 let source: 'native' | 'web' | null = null;
 let nativeHooked = false;
 
-// each layer's holder in #snow (index.html), which the drift moves sideways
-function holders(): (HTMLElement | null)[] {
-  return LAYERS.map((l) => document.querySelector<HTMLElement>(`#snow > .${l.name}`));
-}
-
 function webSupported(): boolean {
   if (typeof DeviceOrientationEvent === 'undefined') return false;
   // where the sensor needs a permission (iPhone) the snow keeps falling straight rather than ask
@@ -70,11 +65,9 @@ function step(t: number): void {
   last = t;
   speed = ease(speed, want, dt, TAU);
   if (want === 0 && Math.abs(speed) < 0.002) speed = 0;
-  const h = holders();
   LAYERS.forEach((l, i) => {
     at[i] = wrap(at[i] + speed * l.speed * dt, l.tile);
-    const el = h[i];
-    if (el) el.style.transform = `translate3d(${at[i].toFixed(2)}px, 0, 0)`;
+    setDrift(i, at[i]);
   });
   // the loop runs only while the snow is drifting or still slowing down
   frame = speed !== 0 || want !== 0 ? requestAnimationFrame(step) : 0;
@@ -82,7 +75,6 @@ function step(t: number): void {
 
 // deg is the screen's left-right lean in degrees, to the right positive
 function follow(deg: number): void {
-  document.documentElement.classList.add('tilt');
   want = lean(deg, 0);
   if (!frame && (want !== 0 || speed !== 0)) {
     last = 0;
@@ -165,11 +157,9 @@ function stop(): void {
 }
 
 function reset(): void {
-  document.documentElement.classList.remove('tilt');
-  const h = holders();
   LAYERS.forEach((_, i) => {
     at[i] = 0;
-    h[i]?.style.removeProperty('transform');
+    setDrift(i, 0);
   });
 }
 
