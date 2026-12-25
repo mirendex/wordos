@@ -6,7 +6,7 @@
 
 **Learn English inside a tiny pixel-art desktop OS.**
 Vocabulary with spaced repetition, LLM-written texts and cards, word games, dictation and a
-text adventure — each one a window on your phone's desktop.
+text adventure, each one a window on your phone's desktop.
 
 [![Build APK](https://github.com/mirendex/wordos/actions/workflows/build-apk.yml/badge.svg)](https://github.com/mirendex/wordos/actions/workflows/build-apk.yml)
 [![Release](https://img.shields.io/github/v/release/mirendex/wordos?sort=semver&label=release&color=3B3560)](https://github.com/mirendex/wordos/releases/latest)
@@ -28,48 +28,64 @@ text adventure — each one a window on your phone's desktop.
   </tr>
 </table>
 
+<sub>Screenshots are from version 1.4, before TODAY, TALK and the 10,000-word dictionary.</sub>
+
 </div>
 
 ## About
 
 WordOS is an Android app for learning English on your own material. Instead of a feed of
 lessons, it is a small desktop operating system running in a single WebView: apps are icons,
-everything opens in windows you can drag, resize, maximize and minimize to the taskbar, and all
-of them share one vocabulary, so progress in any app counts everywhere.
+everything opens in windows you can drag, resize, maximize and minimize to the taskbar.
 
-- The interface is in **Russian** — the app is made for Russian speakers learning English. Code,
-  comments and docs are in English.
+The word course in WORDS.DB is the center, and several apps feed it or draw on it:
+
+- **TALK** gives you words from your cards to say. A word that is due and gets said counts as
+  reviewed, and up to three one-word slips per talk become cards.
+- **READER** knows which words you have met and can add the new ones you pick to the course.
+- **LISTEN**, **ECHO** and the sentence order game use sentences from your cards, and a word you
+  guess in the five-letter game or hangman is saved to NOTES. A dictation or a game keeps its own
+  score and doesn't count as a review.
+- **GOAL** has its own cards and review schedule, and **TERMINAL** is reading practice that
+  changes nothing in the course.
+
+Good to know:
+
+- The interface is in **Russian**: the app is made for Russian speakers learning English. Code,
+  comments and most docs are in English.
 - Texts, cards, dialogues and checks are written by an LLM through
   [OpenRouter](https://openrouter.ai/) with **your own API key**; pick any model you like.
-- No account, no backend: everything is stored on the device.
+- No account and no backend of its own: progress is stored on the device (see [Privacy](#privacy)).
 
 ## Features
 
-| App          | What it does                                                                                                                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **WORDS.DB** | The 10,000 most frequent English words with spaced repetition (SRS) and generated cards: example sentence, translation, word forms.                                                                           |
-| **TALK**     | A short role-play every day with a new character and a new kind of scene (a detective case, persuading someone, 20 questions, now and then a strange guest), using words from your cards; slips become cards. |
-| **GOAL**     | Prepare for an event by a date — a trip, an interview, a move: scenario vocabulary and phrases, a daily quota and role-play dialogues.                                                                        |
-| **READER**   | Texts on a chosen topic at your level (CEFR), streamed as they are written, with tap-to-translate for any word.                                                                                               |
-| **DIARY**    | Write in English and get your text checked, corrected and explained.                                                                                                                                          |
-| **LISTEN**   | Listening dictation with text-to-speech.                                                                                                                                                                      |
-| **ECHO**     | Read-aloud practice scored with speech recognition.                                                                                                                                                           |
-| **GAMES**    | Five-letter word game, word search, sentence order, pairs and hangman.                                                                                                                                        |
-| **TERMINAL** | A text adventure: explore a departed developer's laptop with `ls`, `cd` and `cat` to find the code.                                                                                                           |
-| **NOTES**    | Your saved words and the corrections collected from the diary.                                                                                                                                                |
-| **SETUP**    | OpenRouter key and model, voice, haptics strength and daily review reminders.                                                                                                                                 |
+| App          | What it does                                                                                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **TODAY**    | The day's route: three short steps picked from the other apps, a summary and a week row.                                                                                                                                           |
+| **WORDS.DB** | The 10,000 most frequent English words with spaced repetition (SRS) and generated cards: example sentence, translation, word forms.                                                                                                |
+| **TALK**     | A short role-play every day with a new character and a new kind of scene (a detective case, persuading someone, 20 questions, now and then a strange guest), using words from your cards; up to three one-word slips become cards. |
+| **GOAL**     | Prepare for a trip, an interview or a move by a date: scenario vocabulary and phrases, sessions sized by the days left, and role-play dialogues.                                                                                   |
+| **READER**   | Texts on a chosen topic at your level (CEFR), streamed as they are written, with tap-to-translate for any word.                                                                                                                    |
+| **DIARY**    | Write in English and get your text checked, corrected and explained.                                                                                                                                                               |
+| **LISTEN**   | Listening dictation with text-to-speech.                                                                                                                                                                                           |
+| **ECHO**     | Read-aloud practice scored with speech recognition.                                                                                                                                                                                |
+| **GAMES**    | Five-letter word game, word search, sentence order, pairs and hangman.                                                                                                                                                             |
+| **TERMINAL** | A text adventure: explore a departed developer's laptop with `ls`, `cd` and `cat` to find the code.                                                                                                                                |
+| **NOTES**    | Your saved words and the diary corrections you choose to keep.                                                                                                                                                                     |
+| **SETUP**    | OpenRouter key and model, voice, haptics strength and daily review reminders.                                                                                                                                                      |
 
 **Under the hood**
 
 - A small window manager: drag, resize from the corner, maximize/restore, minimize to the
-  taskbar, marquee selection — with mouse and touch; on phones (≤ 760 px) windows go fullscreen.
+  taskbar, marquee selection, with mouse and touch; on phones (≤ 760 px) windows go fullscreen.
   Windows come back where you left them.
 - Android's predictive back gesture animates the top window closed (custom `BackGate` plugin).
 - A launch animation that continues the system splash frame-for-frame.
 - Haptics with real amplitude control on supported phones (custom `Vibe` plugin), TTS/STT and
   local reminders.
-- The model is asked ahead in the background — the next cards, scenes, dictation phrases and
-  terminal machines — so most screens open instantly.
+- While the app is open, the model is asked ahead for the next cards, today's talk and the goal's
+  scenes, and for dictation phrases and a new terminal machine once you use those, so they are
+  usually ready when you open them. Reader texts are written when you ask for one.
 
 ## Install
 
@@ -149,7 +165,8 @@ Framework-free TypeScript: rendering is template strings, with no virtual DOM. `
 redraws the desktop and windows on every state change. The circular "everything calls paint,
 paint calls everything" dependency is broken by `core/paint.ts`, which knows nothing about the
 screens and only holds the current render function (`setPainter`) that `ui/render.ts` supplies
-at startup. Pure logic lives in `src/lib/` and is what the unit tests cover.
+at startup. Pure logic lives in `src/lib/` and is what most of the unit tests cover; the goal and
+the talk are also tested with a fake model.
 
 <details>
 <summary>Project structure</summary>
@@ -172,12 +189,13 @@ src/
                          notify.ts
   services/              llm.ts (OpenRouter), models.ts, translate.ts, warm.ts (background
                          prefetch)
-  domain/                frequency.ts, vocab.ts, progress.ts, cards.ts, goal.ts
+  domain/                frequency.ts, vocab.ts, progress.ts, cards.ts, goal.ts, talk.ts, chat.ts,
+                         today.ts
   ui/                    windows.ts (window manager + back gesture), render.ts (paint + screen
                          router), icons.ts, modal.ts, gestures.ts, keyboard.ts, actions.ts,
                          deal.ts (card-dealing loader), bootanim.ts + bootlogo.ts (launch
                          animation; bootlogo.ts is generated)
-  apps/                  one module per app: about, reader, notes, setup, diary/, echo/,
+  apps/                  one module per app: about, reader, notes, setup, talk, today, diary/, echo/,
                          listen/, terminal/, vocab/, goal/, games/
 scripts/
   smoke.mjs              headless run of every window, game, persistence and window management
@@ -196,14 +214,18 @@ android/                 native Android project (Capacitor)
 
 ## Privacy
 
-Progress, cards and settings — including your API key — are kept in the app's local storage
-and never leave the device, except for these requests:
+Progress, cards and settings, including your API key, are kept in the app's local storage. There
+is no WordOS server. Data leaves the device in these cases:
 
-- [OpenRouter](https://openrouter.ai/) — prompts for texts, cards, checks and dialogues, sent
-  with your key;
-- [MyMemory](https://mymemory.translated.net/) — free translation of single words (READER, word search, games);
-- GitHub API — a check for a newer release, at most twice a day;
-- Google Fonts — the interface fonts.
+- [OpenRouter](https://openrouter.ai/) gets the prompts for texts, cards, checks and dialogues,
+  sent with your key. Your diary entries and talk lines are part of them;
+- [MyMemory](https://mymemory.translated.net/) gets single words to translate (READER, word search, games);
+- the phone's own speech service gets your voice when you use the microphone, and may process it
+  online;
+- the GitHub API is asked about a newer release, at most twice a day;
+- Google Fonts serves the interface fonts;
+- Android's backup, if it is on in the phone's settings, can copy the app's data to your Google
+  account, the API key included.
 
 ## License
 

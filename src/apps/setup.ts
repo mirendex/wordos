@@ -14,7 +14,8 @@ export function setupView(w: Win): string {
     list = list.filter((m) => m.id.toLowerCase().indexOf(q) >= 0 || m.name.toLowerCase().indexOf(q) >= 0);
   const cur = MODELS.find((m) => m.id === cfg.model);
   return `<h3 class="h">Ключ OpenRouter</h3>
-    <p class="sub">Хранится только у тебя на телефоне. Взять ключ можно на openrouter.ai, в разделе Keys.</p>
+    <p class="sub">Хранится на телефоне и отправляется только в OpenRouter. Если в Android включена резервная копия,
+    он попадёт и в неё, в твой аккаунт Google. Взять ключ можно на openrouter.ai, в разделе Keys.</p>
     <input class="answ" id="orkey" value="${esc(cfg.key || '')}" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false">
     <div class="rowb"><button class="btn p" data-savekey="1">Сохранить ключ</button>
       ${cfg.key ? '<button class="btn sm" data-clearkey="1">Стереть</button>' : ''}</div>

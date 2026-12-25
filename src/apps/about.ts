@@ -12,8 +12,8 @@ function introView(): string {
   const v = vocabState();
   const n = v.n || 0;
   return `<h3 class="h">Привет!</h3>
-      <p class="sub">Один словарь на всё приложение: WORDS.DB, READER, LISTEN, ECHO, DIARY и GAMES
-      растут вместе с ним, и прогресс в любом из них виден везде.</p>
+      <p class="sub">В центре курс слов в WORDS.DB: TALK повторяет слова из него и добавляет новые
+      карточки, READER пополняет его из текстов, а LISTEN, ECHO и GAMES берут из него предложения.</p>
       <div class="note" style="margin-top:12px">
         <div class="l"><b>Шаг 1 · где ты сейчас</b>
           <p>подвигай ползунок, пока в примере ниже не начнут появляться подчёркнутые (незнакомые) слова.
@@ -35,8 +35,9 @@ function introView(): string {
       <div class="note" style="margin-top:12px">
         <div class="l"><b>Шаг 2 · бесплатный ключ для ИИ</b>
           <p>тексты, переводы и разборы придумывает языковая модель через OpenRouter — у них есть
-          бесплатные модели. Без ключа всё равно работают слова, карточки и игры, просто без перевода
-          и без генерации новых текстов. Ключ вводится один раз и хранится только на телефоне.</p></div>
+          бесплатные модели. Без ключа работают шкала запаса, TERMINAL и игры на угадывание слов,
+          а карточки, тексты и разборы ждут ключа. Ключ вводится один раз, хранится на телефоне и
+          отправляется только в OpenRouter.</p></div>
       </div>
       <div class="rowb" style="margin-top:12px">
         <button class="btn" data-app="setup">Ключ и модель</button>
@@ -60,7 +61,7 @@ function homeView(): string {
   const upd = available();
   const eggs = S.egg || {};
   return `<h3 class="h">Английский</h3>
-    <p class="sub">Слова, тексты, дневник и игры — всё растёт из одного словаря.</p>
+    <p class="sub">Слова, разговоры, тексты, дневник и игры.</p>
     <div class="note applist" style="margin-top:12px">
       ${APP_LIST.map((a) => `<div class="l approw">${ICONS[a.id] || ''}<span><b>${a.name}</b><p>${a.desc}</p></span></div>`).join('')}
     </div>
