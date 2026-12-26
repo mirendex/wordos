@@ -1,3 +1,6 @@
+import { isLang, T } from '../i18n';
+import { sameLang, saveWord, wordMeaning } from '../domain/bank';
+import { switchLang } from './language';
 import { cefr, MAX_WORDS } from '../lib/scale';
 import { checkAnswer } from '../lib/text';
 import { DAY } from '../core/util';
@@ -7,7 +10,7 @@ import { HAP_DEFAULT_STEP, haptic, hapticTest } from '../platform/haptics';
 import { listen, listenFree, speak, ttsVoices } from '../platform/speech';
 import { notifyPlan } from '../platform/notify';
 import { APPVER } from '../platform/appinfo';
-import { fetchFreeTranslation } from '../services/translate';
+import { fetchMeaning } from '../services/translate';
 import { loadModels, MFREE, setModelFreeOnly } from '../services/models';
 import { cover, FREQ, RANK } from '../domain/frequency';
 import { inProgress, learnedWords, myWords, srsGrade, vocabState } from '../domain/vocab';
@@ -68,7 +71,7 @@ import {
 import { goalState } from '../apps/goal/state';
 
 const SELECTOR =
-  '[data-chatru],[data-tkstart],[data-tksend],[data-tkvoice],[data-tkend],[data-tkmore],[data-tstart],[data-tswap],[data-tread],[data-upd],[data-app],[data-close],[data-winmin],[data-winmax],[data-mclose],[data-mok],[data-shade],[data-focus],[data-topic],[data-newtext],[data-harvest],[data-hpick],[data-hall],[data-hclose],[data-hadd],[data-again],[data-w],[data-saveword],[data-tab],[data-del],[data-speak],[data-gtab],[data-fwnew],[data-fwhint],[data-fwtap],[data-fwclear],[data-otap],[data-oback],[data-onew],[data-ogen],[data-oclear],[data-hkey],[data-hnew],[data-hru],[data-ptap],[data-pnew],[data-fkey],[data-fnew],[data-fru],[data-fsave],[data-tcmd],[data-tr],[data-reset],[data-echogen],[data-echosay],[data-echonext],[data-echoslow],[data-lnext],[data-lsay],[data-lslow],[data-lcheck],[data-lskip],[data-lsave],[data-sys],[data-dcheck],[data-dnew],[data-dsave],[data-intro],[data-notify],[data-nhour],[data-haptic],[data-haptest],[data-hapdef],[data-rate],[data-voices],[data-pickvoice],[data-savekey],[data-clearkey],[data-pickmodel],[data-mfree],[data-mreload],[data-setbase],[data-tome],[data-fixpos],[data-learn],[data-more],[data-back],[data-vcheck],[data-vskip],[data-vnext],[data-vpeek],[data-vnotknow],[data-vtab],[data-vhint],[data-know],[data-vknow],[data-prefetch],[data-vpick],[data-vmode],[data-say],[data-voice],[data-jump],[data-vsearch],[data-go],[data-vtranslate],[data-fgiveup],[data-owntopic],[data-onboardlevel],[data-gtab2],[data-gmake],[data-gscenedel],[data-garchive],[data-glearn],[data-ghint],[data-gcheck],[data-gskip],[data-gnext],[data-gtalk],[data-gtalkclose],[data-gsend],[data-gvoice],[data-gaddphrase],[data-gdictnext],[data-gdictslow],[data-gdictcheck],[data-gdictskip],[data-gpronnext],[data-gpronsay],[data-gpronslow]';
+  '[data-chatru],[data-tkstart],[data-tksend],[data-tkvoice],[data-tkend],[data-tkmore],[data-tstart],[data-tswap],[data-tread],[data-upd],[data-app],[data-close],[data-winmin],[data-winmax],[data-mclose],[data-mok],[data-shade],[data-focus],[data-topic],[data-newtext],[data-harvest],[data-hpick],[data-hall],[data-hclose],[data-hadd],[data-again],[data-w],[data-saveword],[data-tab],[data-del],[data-speak],[data-gtab],[data-fwnew],[data-fwhint],[data-fwtap],[data-fwclear],[data-otap],[data-oback],[data-onew],[data-ogen],[data-oclear],[data-hkey],[data-hnew],[data-hru],[data-ptap],[data-pnew],[data-fkey],[data-fnew],[data-fru],[data-fsave],[data-tcmd],[data-tr],[data-reset],[data-echogen],[data-echosay],[data-echonext],[data-echoslow],[data-lnext],[data-lsay],[data-lslow],[data-lcheck],[data-lskip],[data-lsave],[data-sys],[data-dcheck],[data-dnew],[data-dsave],[data-intro],[data-notify],[data-nhour],[data-haptic],[data-haptest],[data-hapdef],[data-rate],[data-voices],[data-pickvoice],[data-savekey],[data-lang],[data-clearkey],[data-pickmodel],[data-mfree],[data-mreload],[data-setbase],[data-tome],[data-fixpos],[data-learn],[data-more],[data-back],[data-vcheck],[data-vskip],[data-vnext],[data-vpeek],[data-vnotknow],[data-vtab],[data-vhint],[data-know],[data-vknow],[data-prefetch],[data-vpick],[data-vmode],[data-say],[data-voice],[data-jump],[data-vsearch],[data-go],[data-vtranslate],[data-fgiveup],[data-owntopic],[data-onboardlevel],[data-gtab2],[data-gmake],[data-gscenedel],[data-garchive],[data-glearn],[data-ghint],[data-gcheck],[data-gskip],[data-gnext],[data-gtalk],[data-gtalkclose],[data-gsend],[data-gvoice],[data-gaddphrase],[data-gdictnext],[data-gdictslow],[data-gdictcheck],[data-gdictskip],[data-gpronnext],[data-gpronsay],[data-gpronslow]';
 
 export function installActions(): void {
   document.addEventListener('click', (e) => {
@@ -137,7 +140,7 @@ export function installActions(): void {
       return;
     }
     if (d.vtranslate) {
-      fetchFreeTranslation(d.vtranslate).then(() => paint());
+      fetchMeaning(d.vtranslate).then(() => paint());
       return;
     }
     if (d.mok) {
@@ -249,10 +252,9 @@ export function installActions(): void {
     }
     if (d.fsave) {
       const g = fiveState();
-      if (!S.words.find((x: { en: string }) => x.en === g.word))
-        S.words.push({ en: g.word, ru: (g.ru || '').split(' · ')[0] || '' });
+      saveWord(g.word, (g.ru || '').split(' · ')[0] || g.ans || '');
       save();
-      g.msg = 'сохранено в NOTES';
+      g.msg = T.games.savedToNotes;
       paint();
       return;
     }
@@ -395,8 +397,7 @@ export function installActions(): void {
       if (v.streak >= 10) S.egg = Object.assign({}, S.egg || {}, { streak10: 1 });
       if (v.res !== 'no') {
         v.known[c.w] = 1;
-        if (!S.words.find((x: { en: string }) => x.en.toLowerCase() === String(c.w).toLowerCase()))
-          S.words.push({ en: c.w, ru: c.word_ru || '' });
+        saveWord(c.w, (sameLang(c) && c.word_ru) || wordMeaning(c.w));
       }
       save();
       paint();
@@ -436,12 +437,12 @@ export function installActions(): void {
       const desc = (ta ? ta.value : '').trim();
       const until = di ? di.value : '';
       if (!desc) {
-        g.err = 'Опиши, к чему готовишься.';
+        g.err = T.goal.needDesc;
         paint();
         return;
       }
       if (!until) {
-        g.err = 'Выбери дату.';
+        g.err = T.goal.needDate;
         paint();
         return;
       }
@@ -582,13 +583,17 @@ export function installActions(): void {
       }
       return;
     }
+    if (d.lang) {
+      if (isLang(d.lang)) switchLang(d.lang);
+      return;
+    }
     if (d.savekey) {
       const i = document.getElementById('orkey') as HTMLInputElement | null;
       S.cfg.key = (i ? i.value : '').trim();
       if (i) i.blur();
       save();
       if (S.cfg.key) setTimeout(() => warm(true), 500);
-      dialog({ title: 'ключ', text: S.cfg.key ? 'Ключ сохранён у тебя на телефоне.' : 'Ключ убран.' });
+      dialog({ title: T.setup.keyTitle, text: S.cfg.key ? T.setup.keySaved : T.setup.keyGone });
       return;
     }
     if (d.clearkey) {
@@ -655,8 +660,8 @@ export function installActions(): void {
       ttsVoices().then((list) => {
         if (!list || !list.length) {
           dialog({
-            title: 'голос',
-            text: 'На телефоне нет ни одного английского голоса. Зайди в настройки Android → Язык и ввод → Синтез речи.',
+            title: T.voice.title,
+            text: T.voice.noVoices,
           });
           return;
         }
@@ -751,8 +756,7 @@ export function installActions(): void {
     }
     if (d.lsave) {
       const l = listenState();
-      if (l.cur && !S.words.find((x: { en: string }) => x.en === l.cur.sentence))
-        S.words.push({ en: l.cur.sentence, ru: l.cur.ru || '' });
+      if (l.cur) saveWord(l.cur.sentence, l.cur.ru || '');
       save();
       paint();
       return;
@@ -762,13 +766,10 @@ export function installActions(): void {
       if (!u) return;
       const notes = releaseNotes(u);
       dialog({
-        title: 'обновление',
-        text:
-          `Вышла версия ${u.version}, у вас ${APPVER}.` +
-          (notes ? '\n\n' + notes : '') +
-          `\n\nОткроется страница выпуска: нажмите там на wordos-${u.version}.apk.`,
-        okText: 'Скачать',
-        cancelText: 'Позже',
+        title: T.shell.update,
+        text: T.shell.updateText(u.version, APPVER, notes),
+        okText: T.shell.download,
+        cancelText: T.shell.later,
         onok: () => openUrl(u.url),
         oncancel: () => skipUpdate(u.version),
       });
@@ -776,25 +777,18 @@ export function installActions(): void {
     }
     if (d.sys) {
       dialog({
-        title: 'система',
+        title: T.modal.system,
         icon: '<svg width="36" height="36" viewBox="0 0 17 17"><rect x="2" y="3" width="13" height="10" fill="#39479E" stroke="#16151A"/><path d="M4 5h9M4 7h6M4 9h7" stroke="#EDE7D8"/></svg>',
-        text:
-          'English ' +
-          (APPVER || '—') +
-          '\nслов в запасе: ' +
-          myWords() +
-          ' (' +
-          cover(myWords()).toFixed(1) +
-          '% текста)\nуровень: ' +
-          cefr(S.level) +
-          '\nв работе: ' +
-          inProgress().length +
-          ', выучено: ' +
-          learnedWords().length +
-          '\nзаписей в дневнике: ' +
-          ((S.diary && S.diary.items) || []).length +
-          '\nнайдено пасхалок: ' +
-          Object.keys(S.egg || {}).length,
+        text: T.shell.about({
+          version: APPVER || '—',
+          words: myWords(),
+          cover: cover(myWords()).toFixed(1),
+          level: cefr(S.level),
+          learning: inProgress().length,
+          learned: learnedWords().length,
+          diary: ((S.diary && S.diary.items) || []).length,
+          eggs: Object.keys(S.egg || {}).length,
+        }),
       });
       return;
     }
@@ -878,9 +872,9 @@ export function installActions(): void {
     if (d.owntopic) {
       dialog({
         kind: 'ask',
-        title: 'своя тема',
-        text: 'О чём написать текст?',
-        placeholder: 'например, кофе и утро',
+        title: T.read.ownTitle,
+        text: T.read.ownText,
+        placeholder: T.read.ownPlaceholder,
         onok: (v) => {
           if (v && v.trim()) getText(v.trim());
         },
@@ -930,8 +924,8 @@ export function installActions(): void {
       recalcLevel();
       paint();
       dialog({
-        title: 'курс',
-        text: n ? 'Добавлено слов: ' + n + '. Они придут карточками в WORDS.' : 'Ты ничего не отметил.',
+        title: T.read.courseTitle,
+        text: T.read.added(n),
       });
       if (n) setTimeout(() => prefetch(true), 300);
       return;
@@ -960,8 +954,8 @@ export function installActions(): void {
     if (d.saveword) {
       const w = winByApp('read')!;
       const p = w.data.pop;
-      if (p && !S.words.find((x: { en: string }) => x.en.toLowerCase() === p.en.toLowerCase())) {
-        S.words.push({ en: p.en, ru: p.ru });
+      if (p) {
+        saveWord(p.en, p.ru);
         save();
       }
       w.data.pop = null;

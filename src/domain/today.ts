@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { DAY } from '../core/util';
 import { S, save } from '../core/persist';
 import { freqInit } from './frequency';
@@ -112,6 +113,16 @@ export function route(): Route {
   return S.today;
 }
 
+// says the reasons of the steps again, in the language the interface has just been switched to
+export function reworkWhys(): void {
+  const r = route();
+  const fresh = pickSteps(skills(), DAY(), talkTeaser());
+  r.steps.forEach((s, i) => {
+    if (s.why) s.why = fresh[i].kind === s.kind ? fresh[i].why : '';
+  });
+  save();
+}
+
 export function daysDone(): string[] {
   if (!Array.isArray(S.daysDone)) S.daysDone = [];
   return S.daysDone;
@@ -213,18 +224,17 @@ export function celebrationText(kind: Celebration): { title: string; line: strin
   const sum = summary();
   const cards = sum.cards;
   const pct = sum.cards ? Math.round((sum.right / sum.cards) * 100) : 0;
-  if (kind === 'sparkle') return { title: 'Чистый день', line: `верно ${pct}% в ${cards} карточках` };
+  if (kind === 'sparkle') return { title: T.today.cleanDay, line: T.today.cleanLine(pct, cards) };
   if (kind === 'wave')
     return {
-      title: 'Неделя закрыта',
-      line: `${weekCount()} дней из 7, цель в ${WEEK_GOAL} выполнена`,
+      title: T.today.weekClosed,
+      line: T.today.weekLine(weekCount(), WEEK_GOAL),
       cells: weekRow().map((x) => x.done),
     };
-  if (kind === 'sunrise')
-    return { title: 'Хорошо, что вернулся', line: 'Пропуски не страшны, главное продолжить.' };
+  if (kind === 'sunrise') return { title: T.today.welcomeBack, line: T.today.welcomeLine };
   return {
-    title: 'Маршрут пройден',
-    line: cards ? `карточек ${cards}, верно ${pct}%. Остальное по желанию.` : 'Остальное по желанию.',
+    title: T.today.routeDone,
+    line: T.today.routeLine(cards, pct),
   };
 }
 

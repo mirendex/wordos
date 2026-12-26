@@ -5,7 +5,8 @@ import { setTilt } from './tilt';
 // puts the New Year look on the page when the date is in season: see src/styles/newyear.css
 function apply(): void {
   const root = document.documentElement;
-  const newYear = isNewYear(new Date());
+  // <html data-season="off"> keeps the everyday look all year, for pages the app is shown on
+  const newYear = isNewYear(new Date()) && root.dataset.season !== 'off';
   root.classList.toggle('newyear', newYear);
   setSnow(newYear);
   setTilt(newYear);

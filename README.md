@@ -21,14 +21,16 @@ text adventure, each one a window on your phone's desktop.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/phone-desktop.png" alt="Desktop" width="190"></td>
-    <td><img src="docs/screenshots/phone-words.png" alt="WORDS.DB" width="190"></td>
-    <td><img src="docs/screenshots/phone-games.png" alt="Five-letter game" width="190"></td>
-    <td><img src="docs/screenshots/phone-terminal.png" alt="Terminal quest" width="190"></td>
+    <td><img src="docs/screenshots/phone-desktop.png" alt="Desktop" width="230"></td>
+    <td><img src="docs/screenshots/phone-today.png" alt="TODAY: the route of the day" width="230"></td>
+    <td><img src="docs/screenshots/phone-words.png" alt="A card in WORDS.DB with the meaning in simple English" width="230"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/phone-talk.png" alt="TALK: a role-play with a waiter" width="230"></td>
+    <td><img src="docs/screenshots/phone-games.png" alt="Five-letter game" width="230"></td>
+    <td><img src="docs/screenshots/phone-terminal.png" alt="Terminal quest" width="230"></td>
   </tr>
 </table>
-
-<sub>Screenshots are from version 1.4, before TODAY, TALK and the 10,000-word dictionary.</sub>
 
 </div>
 
@@ -51,8 +53,9 @@ The word course in WORDS.DB is the center, and several apps feed it or draw on i
 
 Good to know:
 
-- The interface is in **Russian**: the app is made for Russian speakers learning English. Code,
-  comments and most docs are in English.
+- The interface is in **English and Russian**, switched in SETUP or on the first screen; a new
+  install follows the phone's language. In English, words and sentences are explained in simple
+  English; in Russian, they are translated. Switching keeps your progress and your cards.
 - Texts, cards, dialogues and checks are written by an LLM through
   [OpenRouter](https://openrouter.ai/) with **your own API key**; pick any model you like.
 - No account and no backend of its own: progress is stored on the device (see [Privacy](#privacy)).
@@ -62,17 +65,17 @@ Good to know:
 | App          | What it does                                                                                                                                                                                                                       |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **TODAY**    | The day's route: three short steps picked from the other apps, a summary and a week row.                                                                                                                                           |
-| **WORDS.DB** | The 10,000 most frequent English words with spaced repetition (SRS) and generated cards: example sentence, translation, word forms.                                                                                                |
+| **WORDS.DB** | The 10,000 most frequent English words with spaced repetition (SRS) and generated cards: example sentence, meaning, word forms.                                                                                                    |
 | **TALK**     | A short role-play every day with a new character and a new kind of scene (a detective case, persuading someone, 20 questions, now and then a strange guest), using words from your cards; up to three one-word slips become cards. |
 | **GOAL**     | Prepare for a trip, an interview or a move by a date: scenario vocabulary and phrases, sessions sized by the days left, and role-play dialogues.                                                                                   |
-| **READER**   | Texts on a chosen topic at your level (CEFR), streamed as they are written, with tap-to-translate for any word.                                                                                                                    |
+| **READER**   | Texts on a chosen topic at your level (CEFR), streamed as they are written, and a tap on any word shows what it means.                                                                                                             |
 | **DIARY**    | Write in English and get your text checked, corrected and explained.                                                                                                                                                               |
 | **LISTEN**   | Listening dictation with text-to-speech.                                                                                                                                                                                           |
 | **ECHO**     | Read-aloud practice scored with speech recognition.                                                                                                                                                                                |
 | **GAMES**    | Five-letter word game, word search, sentence order, pairs and hangman.                                                                                                                                                             |
 | **TERMINAL** | A text adventure: explore a departed developer's laptop with `ls`, `cd` and `cat` to find the code.                                                                                                                                |
 | **NOTES**    | Your saved words and the diary corrections you choose to keep.                                                                                                                                                                     |
-| **SETUP**    | OpenRouter key and model, voice, haptics strength and daily review reminders.                                                                                                                                                      |
+| **SETUP**    | Interface language, OpenRouter key and model, voice, haptics strength and review reminders.                                                                                                                                        |
 
 **Under the hood**
 
@@ -181,7 +184,10 @@ src/
                          the LLM), scale.ts (level scale, CEFR), text.ts (Levenshtein distance,
                          answer checking, diff), five.ts, termfs.ts (quest filesystem),
                          grid.ts (word search layout), srs.ts (spaced-repetition ladder),
-                         plan.ts (countdown, daily quota, goal progress)
+                         plan.ts (countdown, daily quota, goal progress), meaning.ts (what a word
+                         means, from a model's answer or a dictionary entry)
+  i18n/                  every text of the interface and every prompt: en.ts, ru.ts, and index.ts
+                         with the current language; a text missing in one of them is a type error
   data/                  frequency dictionary (freq.txt, 10,000 words)
   core/                  persist.ts (state, card bank, load/save), paint.ts, storage.ts
                          (localStorage shim), util.ts, keys.ts
@@ -189,10 +195,10 @@ src/
                          notify.ts
   services/              llm.ts (OpenRouter), models.ts, translate.ts, warm.ts (background
                          prefetch)
-  domain/                frequency.ts, vocab.ts, progress.ts, cards.ts, goal.ts, talk.ts, chat.ts,
-                         today.ts
+  domain/                frequency.ts, vocab.ts, progress.ts, cards.ts, bank.ts (cards in the
+                         language on screen), goal.ts, talk.ts, chat.ts, today.ts
   ui/                    windows.ts (window manager + back gesture), render.ts (paint + screen
-                         router), icons.ts, modal.ts, gestures.ts, keyboard.ts, actions.ts,
+                         router), language.ts, icons.ts, modal.ts, gestures.ts, keyboard.ts, actions.ts,
                          deal.ts (card-dealing loader), bootanim.ts + bootlogo.ts (launch
                          animation; bootlogo.ts is generated)
   apps/                  one module per app: about, reader, notes, setup, talk, today, diary/, echo/,
@@ -219,7 +225,9 @@ is no WordOS server. Data leaves the device in these cases:
 
 - [OpenRouter](https://openrouter.ai/) gets the prompts for texts, cards, checks and dialogues,
   sent with your key. Your diary entries and talk lines are part of them;
-- [MyMemory](https://mymemory.translated.net/) gets single words to translate (READER, word search, games);
+- single words to look up (READER, word search, games) go to the
+  [Free Dictionary](https://dictionaryapi.dev/) when the interface is in English and to
+  [MyMemory](https://mymemory.translated.net/) when it is in Russian;
 - the phone's own speech service gets your voice when you use the microphone, and may process it
   online;
 - the GitHub API is asked about a newer release, at most twice a day;

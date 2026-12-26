@@ -1,9 +1,12 @@
-import { esc } from '../../lib/scale';
+import { T } from '../../i18n';
+import { meaningOf } from '../../lib/meaning';
+import { saveWord, wordMeaning } from '../../domain/bank';
+import { cefr, esc } from '../../lib/scale';
 import { fiveMark } from '../../lib/five';
 import { paint } from '../../core/paint';
-import { BANK, S, save } from '../../core/persist';
+import { S, save } from '../../core/persist';
 import { ask } from '../../services/llm';
-import { fetchFreeTranslation } from '../../services/translate';
+import { fetchMeaning } from '../../services/translate';
 import { haptic } from '../../platform/haptics';
 import { freqInit, FREQ } from '../../domain/frequency';
 import { recalcLevel } from '../../domain/progress';
@@ -41,6 +44,7 @@ export function fiveNew(): void {
   g.done = 0;
   g.msg = '';
   g.ru = '';
+  g.ans = '';
   save();
 }
 
@@ -62,16 +66,16 @@ function fiveKeyState(): Record<string, string> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function fiveShowAnswer(g: any): void {
   const w = g.word;
-  g.msg = 'Слово было: ' + w.toUpperCase();
-  const cached = BANK[w] && BANK[w][0] && BANK[w][0].word_ru;
+  g.msg = T.games.five.was(w.toUpperCase());
+  const cached = wordMeaning(w);
   if (cached) {
-    g.msg += ' — ' + cached;
+    g.ans = cached;
   } else
-    fetchFreeTranslation(w).then((t) => {
+    fetchMeaning(w).then((t) => {
       if (!t) return;
       const g2 = fiveState();
-      if (g2.word === w && g2.msg.indexOf('—') < 0) {
-        g2.msg += ' — ' + t;
+      if (g2.word === w && !g2.ans) {
+        g2.ans = t;
         save();
         paint();
       }
@@ -97,12 +101,10 @@ export async function fiveReveal(): Promise<void> {
   g.ru = '...';
   paint();
   try {
-    const r = await ask(`Слово "${g.word}".
-Формат ответа:
-{"ru":"перевод одним-двумя словами","ex":"короткое предложение-пример на английском с этим словом"}`);
-    g.ru = (r.ru || '') + (r.ex ? ' · ' + r.ex : '');
+    const r = await ask(T.ai.wordExample(g.word, cefr(S.level)));
+    g.ru = meaningOf(r) + (r.ex ? ' · ' + r.ex : '');
   } catch {
-    g.ru = 'перевод не пришёл';
+    g.ru = T.games.noMeaning;
   }
   save();
   paint();
@@ -133,18 +135,18 @@ export function fiveView(): string {
     } else rows.push('<div class="fc"></div>'.repeat(5));
   }
   const kb = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  return `<div class="rowsplit"><h3 class="h">Пять букв</h3>
-    <div class="sub">серия ${g.streak} · рекорд ${g.best} · ${g.won} из ${g.played}</div></div>
-    <p class="sub">Шесть попыток. Зелёная на месте, жёлтая есть в слове.</p>
+  return `<div class="rowsplit"><h3 class="h">${T.games.five.title}</h3>
+    <div class="sub">${T.games.five.stats(g.streak, g.best, g.won, g.played)}</div></div>
+    <p class="sub">${T.games.five.sub}</p>
     <div class="fgrid">${rows.map((r) => `<div class="frow">${r}</div>`).join('')}</div>
     ${
       g.msg
         ? `<div class="note" style="margin-top:10px"><div class="l">${esc(g.msg)}
-      ${g.ru ? '<p>' + esc(g.ru) + '</p>' : ''}</div>
-      <div class="rowb"><button class="btn sm" data-speak="${esc(g.word)}">послушать</button>
-      <button class="btn sm" data-fru="1">${g.ru ? 'ещё раз' : 'что это значит'}</button>
-      <button class="btn sm" data-fsave="1">в блокнот</button>
-      <button class="btn p sm" data-fnew="1">новое слово</button></div></div>`
+      ${g.ans && (!g.ru || g.ru === '...') ? '<p>' + esc(g.ans) + '</p>' : ''}      ${g.ru ? '<p>' + esc(g.ru) + '</p>' : ''}</div>
+      <div class="rowb"><button class="btn sm" data-speak="${esc(g.word)}">${T.games.five.listen}</button>
+      <button class="btn sm" data-fru="1">${g.ru ? T.games.five.again : T.games.five.whatIsIt}</button>
+      <button class="btn sm" data-fsave="1">${T.common.toNotes}</button>
+      <button class="btn p sm" data-fnew="1">${T.games.newWord}</button></div></div>`
         : ''
     }
     ${
@@ -161,8 +163,8 @@ export function fiveView(): string {
     </div>`,
             )
             .join('')}
-    <div class="krow"><button class="key go" data-fkey="+">Проверить</button></div></div>
-    <div class="rowb" style="margin-top:8px"><button class="btn sm" data-fgiveup="1">Сдаться</button></div>`
+    <div class="krow"><button class="key go" data-fkey="+">${T.common.check}</button></div></div>
+    <div class="rowb" style="margin-top:8px"><button class="btn sm" data-fgiveup="1">${T.games.five.giveUp}</button></div>`
     }`;
 }
 
@@ -191,13 +193,13 @@ export function fiveKey(c: string): void {
   }
   if (c === '+') {
     if (g.cur.length < 5) {
-      g.msg = 'не хватает букв';
+      g.msg = T.games.five.short;
       paint();
       return;
     }
     const pool = fivePool();
     if (pool.indexOf(g.cur) < 0 && !FREQ!.find((x) => x.w === g.cur)) {
-      g.msg = 'такого слова нет в словаре';
+      g.msg = T.games.five.unknown;
       paint();
       return;
     }
@@ -215,8 +217,8 @@ export function fiveKey(c: string): void {
         g.won++;
         g.streak++;
         g.best = Math.max(g.best, g.streak);
-        g.msg = 'Угадал: ' + g.word.toUpperCase();
-        if (!S.words.find((x: { en: string }) => x.en === g.word)) S.words.push({ en: g.word, ru: '' });
+        g.msg = T.games.five.won(g.word.toUpperCase());
+        saveWord(g.word, '');
         if (g.streak >= 5) S.egg = Object.assign({}, S.egg || {}, { five: 1 });
       } else {
         g.streak = 0;

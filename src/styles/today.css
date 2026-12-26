@@ -100,7 +100,7 @@
   font-size: 12px;
 }
 .tbody > span.why:before {
-  content: 'почему: ';
+  content: attr(data-l);
   color: var(--grey);
 }
 

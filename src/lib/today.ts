@@ -1,3 +1,5 @@
+import { T } from '../i18n';
+
 export type StepKind = 'cards' | 'talk' | 'read' | 'diary' | 'listen' | 'echo' | 'order';
 
 export interface Counters {
@@ -143,10 +145,10 @@ export function pickKind(slot: StepKind[], skills: Skills, today: string): { kin
   const days = info && info.last ? daysBetween(info.last, today) : null;
   // the weak spot is named when it is the worst of those that have a score and is not a good one
   if (avg !== null && avg < 80 && (known.length < 2 || avg === Math.min(...known)))
-    return { kind, why: `в нём у тебя ${avg}% верно, меньше, чем в другом` };
-  if (!info || (!info.count && !info.last)) return { kind, why: 'ещё не пробовал' };
-  if (days !== null && days >= 3) return { kind, why: `не делал ${days} дн.` };
-  if (days === null) return { kind, why: 'давно не делал' };
+    return { kind, why: T.today.weakSpot(avg) };
+  if (!info || (!info.count && !info.last)) return { kind, why: T.today.neverTried };
+  if (days !== null && days >= 3) return { kind, why: T.today.daysAgo(days) };
+  if (days === null) return { kind, why: T.today.longAgo };
   return { kind, why: '' };
 }
 

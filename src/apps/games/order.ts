@@ -1,3 +1,5 @@
+import { T } from '../../i18n';
+import { toLines } from '../listen/listen';
 import { esc, cefr, tone } from '../../lib/scale';
 import { paint } from '../../core/paint';
 import { S, save } from '../../core/persist';
@@ -33,17 +35,13 @@ export async function orderGen(): Promise<void> {
   g.err = '';
   paint(true);
   try {
-    const r = await ask(`Придумай 8 английских предложений для сборки из слов.
-Уровень ${cefr(S.level)}, ${tone(S.level)} Длина ${lo}-${hi} слов. Обычная речь: работа, быт, разговор. Без редких имён и цифр. Порядок слов должен быть однозначным, без вариантов перестановки — не должно получиться собрать грамматически верное предложение из этих же слов в другом порядке.
-Формат ответа:
-{"lines":[{"en":"предложение","ru":"перевод"}]}`);
-    const lines = (Array.isArray(r.lines) ? r.lines : []).filter((x: { en?: string }) => x && x.en);
-    if (!lines.length) throw new Error('пусто');
+    const lines = toLines(await ask(T.ai.order(cefr(S.level), tone(S.level), lo, hi)));
+    if (!lines.length) throw new Error(T.err.empty);
     g.pool = lines;
     save();
     orderNew();
   } catch (e) {
-    g.err = (e as Error).message || 'не вышло';
+    g.err = (e as Error).message || T.err.failed;
   }
   w.data.busy = false;
   paint(true);
@@ -91,10 +89,10 @@ export function orderTap(i: number): void {
     logSkill('order', ok ? 100 : 0);
     if (ok) {
       g.perfect++;
-      g.msg = 'Точно так';
+      g.msg = T.games.order.right;
       haptic('win');
     } else {
-      g.msg = 'Правильный порядок ниже';
+      g.msg = T.games.order.wrong;
       haptic('no');
     }
   }
@@ -106,17 +104,17 @@ export function orderView(w?: Win): string {
   const g = orderState();
   if (w && w.data.busy)
     return `<div class="loadbox"><div class="pix"><i></i><i></i><i></i><i></i><i></i></div>
-    <b>придумываю предложения</b><span>под уровень ${cefr(S.level)}</span><div class="scan"></div></div>`;
+    <b>${T.games.order.busy}</b><span>${T.echo.level(cefr(S.level))}</span><div class="scan"></div></div>`;
   if (!g.words.length && !orderNew())
-    return `<h3 class="h">Порядок слов</h3>
-    <p class="sub">Нет предложений на уровень ${cefr(S.level)}.</p>
+    return `<h3 class="h">${T.games.order.title}</h3>
+    <p class="sub">${T.games.order.none(cefr(S.level))}</p>
     ${g.err ? `<div class="note"><div class="l">${esc(g.err)}</div></div>` : ''}
-    <div class="rowb"><button class="btn p" data-ogen="1">Придумать</button>
-      <button class="btn" data-go="vocab">К словам</button></div>`;
+    <div class="rowb"><button class="btn p" data-ogen="1">${T.games.order.make}</button>
+      <button class="btn" data-go="vocab">${T.common.toWords}</button></div>`;
   const picked = g.picked.map((k: number) => g.words[k].t);
-  return `<div class="rowsplit"><h3 class="h">Порядок слов</h3>
-      <span class="sub">${g.perfect} из ${g.done} без ошибок</span></div>
-    <p class="sub">Уровень ${cefr(S.level)} · ${orderRange()[0]}-${orderRange()[1]} слов</p>
+  return `<div class="rowsplit"><h3 class="h">${T.games.order.title}</h3>
+      <span class="sub">${T.games.order.stats(g.perfect, g.done)}</span></div>
+    <p class="sub">${T.games.order.level(cefr(S.level), ...orderRange())}</p>
     <div class="oline">${
       picked.length
         ? g.picked
@@ -125,7 +123,7 @@ export function orderView(w?: Win): string {
                 `<button class="otok" data-oback="${pos}">${esc(g.words[k].t)}</button>`,
             )
             .join('')
-        : '<i>здесь соберётся предложение</i>'
+        : `<i>${T.games.order.here}</i>`
     }</div>
     <div class="obank">${g.words
       .map((x: { t: string }, i: number) =>
@@ -137,10 +135,10 @@ export function orderView(w?: Win): string {
         ? `<div class="note"><div class="l"><b>${esc(g.msg)}</b>
         <p style="font-family:var(--mo);color:var(--ink);font-size:14px;margin-top:6px">${esc(g.src)}</p>
         ${g.ru ? '<p>' + esc(g.ru) + '</p>' : ''}</div>
-      <div class="rowb"><button class="btn sm" data-speak="${esc(g.src)}">послушать</button>
-        <button class="btn p sm" data-onew="1">Следующее</button></div></div>`
-        : `<div class="rowb"><button class="btn sm" data-oclear="1">Сбросить</button>
-      <button class="btn sm" data-onew="1">Другое</button>
-      <button class="btn sm" data-ogen="1">Свежие</button></div>`
+      <div class="rowb"><button class="btn sm" data-speak="${esc(g.src)}">${T.games.order.listen}</button>
+        <button class="btn p sm" data-onew="1">${T.games.order.next}</button></div></div>`
+        : `<div class="rowb"><button class="btn sm" data-oclear="1">${T.common.reset}</button>
+      <button class="btn sm" data-onew="1">${T.games.order.other}</button>
+      <button class="btn sm" data-ogen="1">${T.common.fresh}</button></div>`
     }`;
 }

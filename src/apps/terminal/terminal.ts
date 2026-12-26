@@ -1,9 +1,11 @@
+import { T } from '../../i18n';
+import { meaningOf } from '../../lib/meaning';
 import { esc, cefr } from '../../lib/scale';
 import { buildQuest, resolve } from '../../lib/termfs';
 import { paint } from '../../core/paint';
 import { S, save } from '../../core/persist';
 import { ask } from '../../services/llm';
-import { node, quest, QUESTS, termInit } from './state';
+import { node, quest, questAt, QUESTS, termInit } from './state';
 
 export function tprint(x: string, t?: '' | 'cmd' | 'sys' | 'ok'): void {
   termInit().out.push({ t: t || '', x });
@@ -12,31 +14,10 @@ export function tprint(x: string, t?: '' | 'cmd' | 'sys' | 'ok'): void {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function questJson(): Promise<any> {
-  const themes = [
-    'ночная смена в порту',
-    'маленькая студия звукозаписи',
-    'сервер школьного сайта',
-    'склад запчастей',
-    'метеостанция',
-    'служба доставки еды',
-    'ферма серверов в подвале',
-    'касса маленького кинотеатра',
-    'приют для собак',
-    'ремонт велосипедов',
-  ];
+  const themes = T.ai.questThemes;
   const theme = themes[Math.floor(Math.random() * themes.length)];
   const code = String(Math.floor(Math.random() * 8999) + 1000);
-  return ask(`Придумай маленький текстовый квест для тренировки чтения на английском.
-Тема: ${theme}. Уровень английского: ${cefr(S.level)}.
-Это чужой компьютер: несколько файлов на английском (письма, логи, заметки, README). Из них читатель должен вывести четырёхзначный код ${code} и открыть запертую папку.
-Код ${code} НЕ пиши прямо. Спрячь его как дату (месяц и день), время (чч:мм) или номер: пусть в двух разных файлах будут подсказки, из которых он однозначно собирается.
-В запертом файле должна быть человеческая мысль или наблюдение, а не техническая сводка.
-Все тексты файлов на английском, кроме intro и hint.
-Формат ответа:
-{"name":"короткое имя машины латиницей","title":"по-русски, до 5 слов","intro":["строка на английском","строка по-русски про то, что это"],
-"files":[{"path":"~/README.txt","text":"..."},{"path":"~/mail/note.txt","text":"..."},{"path":"~/logs/run.log","text":"..."}],
-"locked_file":{"path":"~/vault/answer.txt","text":"..."},
-"code":"${code}","hint":"подсказка по-русски, где искать цифры"}`);
+  return ask(T.ai.quest(theme, cefr(S.level), code));
 }
 
 let spareBusy = false;
@@ -80,8 +61,8 @@ export async function genQuest(): Promise<void> {
     paint(true);
   } catch (e) {
     t.gen.busy = false;
-    t.gen.err = (e as Error).message || 'не вышло';
-    tprint('машина не собралась: ' + t.gen.err, 'sys');
+    t.gen.err = (e as Error).message || T.err.failed;
+    tprint(T.term.failed(t.gen.err), 'sys');
     paint(true);
   }
 }
@@ -89,7 +70,7 @@ export async function genQuest(): Promise<void> {
 export function termView(): string {
   const t = termInit();
   const q = quest();
-  return `<div class="sub">${esc(q.title)} · ${t.qi + 1} из ${QUESTS.length}</div>
+  return `<div class="sub">${esc(q.title)} · ${T.term.count(t.qi + 1, QUESTS.length)}</div>
     <div class="term" id="termout">${t.out
       .map((l) =>
         l.t === 'cmd'
@@ -103,9 +84,9 @@ export function termView(): string {
       .join('')}</div>
     <div class="termline"><span>${esc(t.cwd)} $</span><input id="tin" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
     <div class="rowb"><button class="btn sm" data-tcmd="help">help</button><button class="btn sm" data-tcmd="ls">ls</button>
-    <button class="btn sm" data-tcmd="hint">hint</button><button class="btn sm" data-tr="1">перевести файл</button>
+    <button class="btn sm" data-tcmd="hint">hint</button><button class="btn sm" data-tr="1">${T.term.translate}</button>
     ${t.qi < QUESTS.length - 1 && t.solved.indexOf(quest().id) >= 0 ? '<button class="btn sm p" data-tcmd="next">next</button>' : ''}
-    <button class="btn sm" data-tcmd="new">${t.gen && t.gen.busy ? 'собираю...' : 'новая машина'}</button></div>`;
+    <button class="btn sm" data-tcmd="new">${t.gen && t.gen.busy ? T.term.building : T.term.newMachine}</button></div>`;
 }
 
 export function termRun(raw: string): void {
@@ -117,10 +98,7 @@ export function termRun(raw: string): void {
   const [cmd, ...rest] = line.split(/\s+/);
   const arg = rest.join(' ');
   const cur = node(t.cwd) || node('~')!;
-  if (cmd === 'help')
-    tprint(
-      'ls, cd <dir>, cat <file>, unlock <code>, hint, next, clear, whoami\ncd ~ домой, cd .. на уровень выше, работает и cd ~/logs',
-    );
+  if (cmd === 'help') tprint(T.term.help);
   else if (cmd === 'pwd') tprint(t.cwd);
   else if (cmd === 'whoami') tprint('guest on ' + q.name);
   else if (cmd === 'clear') S.term.out = [];
@@ -148,7 +126,7 @@ export function termRun(raw: string): void {
       const where = Object.keys(q.fs).find(
         (k) => (q.fs[k].f || {})[name!] && (!q.fs[k].lock || t.unlocked[q.id]),
       );
-      tprint('no such file: ' + arg + (where ? '  (он в ' + where + ')' : ''), 'sys');
+      tprint('no such file: ' + arg + (where ? T.term.itIsIn(where) : ''), 'sys');
     } else {
       tprint(f);
       t.lastFile = f;
@@ -168,22 +146,18 @@ export function termRun(raw: string): void {
     } else tprint('wrong code', 'sys');
   } else if (cmd === 'next' || cmd === 'new') {
     if (cmd === 'next' && t.solved.indexOf(q.id) < 0 && t.qi < QUESTS.length - 1) {
-      tprint('эта машина ещё не разобрана', 'sys');
+      tprint(T.term.notSolved, 'sys');
     } else if (cmd === 'next' && t.qi < QUESTS.length - 1) {
       t.qi++;
       t.cwd = '~';
-      S.term.out = QUESTS[t.qi].intro.map((x) => ({ t: 'sys' as const, x }));
+      S.term.out = questAt(t.qi).intro.map((x) => ({ t: 'sys' as const, x }));
     } else {
-      if (!t.spare) tprint('собираю новую машину, это занимает несколько секунд', 'sys');
+      if (!t.spare) tprint(T.term.buildingLong, 'sys');
       genQuest();
     }
-  } else if (cmd === 'hint')
-    tprint(
-      t.unlocked[q.id] ? 'Всё открыто. Ты в ' + t.cwd + '. Загляни в запертую папку и печатай next.' : q.hint,
-      'sys',
-    );
-  else if (cmd === 'sudo') tprint('вежливость важнее прав доступа', 'sys');
-  else if (cmd === 'exit') tprint('окно закрывается крестиком, как в девяностые', 'sys');
+  } else if (cmd === 'hint') tprint(t.unlocked[q.id] ? T.term.allOpen(t.cwd) : q.hint, 'sys');
+  else if (cmd === 'sudo') tprint(T.term.sudo, 'sys');
+  else if (cmd === 'exit') tprint(T.term.exit, 'sys');
   else tprint('unknown command: ' + cmd + '. try help', 'sys');
   save();
   paint(true);
@@ -198,22 +172,19 @@ export function termRun(raw: string): void {
 export async function termTranslate(): Promise<void> {
   const t = termInit();
   if (!t.lastFile) {
-    tprint('сначала открой файл через cat', 'sys');
+    tprint(T.term.openFirst, 'sys');
     paint();
     return;
   }
-  tprint('перевожу...', 'sys');
+  tprint(T.term.translating, 'sys');
   paint(true);
   try {
-    const r = await ask(`Переведи на русский этот текст. Сохрани переносы строк и имена.
-Текст: """${t.lastFile}"""
-Формат ответа:
-{"ru":"перевод"}`);
+    const r = await ask(T.ai.file(t.lastFile, cefr(S.level)));
     S.term.out.pop();
-    tprint(r.ru || '', 'sys');
+    tprint(meaningOf(r), 'sys');
   } catch {
     S.term.out.pop();
-    tprint('перевод не пришёл', 'sys');
+    tprint(T.term.noTranslation, 'sys');
   }
   save();
   paint(true);

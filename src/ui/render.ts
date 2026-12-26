@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { esc } from '../lib/scale';
 import { $, clockTxt } from '../core/util';
 import { setPainter } from '../core/paint';
@@ -45,7 +46,7 @@ function content(w: Win): string {
 function trayHtml(far: boolean): string {
   const steps = route().steps;
   const n = steps.filter((s) => s.done).length;
-  return `<button class="tray${far ? ' far' : ''}${n === 3 ? ' all' : ''}" data-app="today" title="Маршрут дня: ${n} из 3">${steps
+  return `<button class="tray${far ? ' far' : ''}${n === 3 ? ' all' : ''}" data-app="today" title="${T.shell.route(n)}">${steps
     .map((s) => `<i class="${s.done ? 'on' : ''}"></i>`)
     .join('')}</button>`;
 }
@@ -54,11 +55,11 @@ function safeContent(w: Win): string {
   try {
     return content(w);
   } catch (e) {
-    console.error('окно ' + w.app, e);
-    return `<h3 class="h">Окно не открылось</h3>
+    console.error('window ' + w.app, e);
+    return `<h3 class="h">${T.shell.broken}</h3>
       <p class="sub">${esc(String((e && (e as Error).message) || e))}</p>
-      <p class="sub" style="margin-top:8px">Похоже, тут застряли старые данные от прошлой версии.</p>
-      <div class="rowb"><button class="btn" data-reset="${esc(w.app)}">Сбросить это окно</button></div>`;
+      <p class="sub" style="margin-top:8px">${T.shell.brokenWhy}</p>
+      <div class="rowb"><button class="btn" data-reset="${esc(w.app)}">${T.shell.resetWindow}</button></div>`;
   }
 }
 
@@ -108,7 +109,7 @@ function paintImpl(force?: boolean): void {
         `<button class="t ${w.z === topZ() && !w.minimized ? 'on' : ''} ${w.minimized ? 'min' : ''}" data-focus="${esc(w.key)}">${esc(title(w))}</button>`,
     ).join('') +
     (upd
-      ? `<button class="upd" data-upd="1" title="Доступно обновление">↑ ${esc(upd.version)}</button>`
+      ? `<button class="upd" data-upd="1" title="${T.shell.updateReady}">↑ ${esc(upd.version)}</button>`
       : '') +
     trayHtml(!upd) +
     `<span class="clock" id="clock" data-sys="1">${clockTxt()}</span>`;

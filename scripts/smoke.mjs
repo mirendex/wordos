@@ -36,7 +36,7 @@ async function main() {
   const errors = [];
   try {
     await waitForServer(URL);
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
     const page = await browser.newPage();
     page.on('console', (msg) => {
       if (msg.type() === 'error' && !/navigator\.vibrate/.test(msg.text())) {
@@ -136,6 +136,37 @@ async function main() {
     await page.click('#icons [data-app="setup"]', { force: true });
     await page.waitForTimeout(200);
     await page.click('#wins .win:last-child [data-close]', { force: true }).catch(() => {});
+
+    // both languages: no window keeps Russian text in English, and Russian has its texts back after
+    // the switch; the button that names a language is written in that language
+    const press = async (selector) => {
+      // clicked inside the page, so that a repaint can't take the element away in between
+      await page.$eval(selector, (el) => el.click());
+      await page.waitForTimeout(150);
+    };
+    const closeAll = async () => {
+      while (await page.$('#wins [data-close]')) await press('#wins .win:last-child [data-close]');
+    };
+    const cyrillicIn = async (lang) => {
+      await closeAll();
+      await press('#icons [data-app="setup"]');
+      await press(`[data-lang="${lang}"]`);
+      const found = [];
+      for (const app of iconApps) {
+        await closeAll();
+        await press(`#icons [data-app="${app}"]`);
+        const text = await page.$eval('#desk', (el) => el.innerText.replace(/Русский/g, ''));
+        if (/[а-яё]/i.test(text)) found.push(app);
+      }
+      await closeAll();
+      return found;
+    };
+    const russian = await cyrillicIn('ru');
+    if (russian.length < iconApps.length)
+      throw new Error('language check failed: Russian texts only in ' + russian.join(', '));
+    const left = await cyrillicIn('en');
+    if (left.length) throw new Error('language check failed: Russian left in English in ' + left.join(', '));
+    console.log('languages OK');
 
     // persistence: os:state must exist in localStorage and survive a reload
     const stateRaw = await page.evaluate(() => localStorage.getItem('os:state'));

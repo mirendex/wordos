@@ -1,3 +1,6 @@
+import { LANG, T } from '../i18n';
+import { hideWord, meaningOf } from '../lib/meaning';
+import { sameLang, wordMeaning } from './bank';
 import { DAY } from '../core/util';
 import { paint } from '../core/paint';
 import { BANK, S, save } from '../core/persist';
@@ -8,13 +11,9 @@ import {
   COMMON,
   FORMATS,
   FormatId,
-  GUESTS,
-  GUEST_TOPICS,
   MAX_TURNS,
   NAMES,
   Played,
-  SETTINGS,
-  TRAITS,
   fixGap,
   pick,
   pickFormat,
@@ -84,8 +83,8 @@ export function todayFormat(): FormatId {
 
 // what the day's route says of the talk step
 export function talkTeaser(): string {
-  const f = FORMATS[todayFormat()];
-  return (f.rare ? 'сюрприз, ' : '') + 'сегодня ' + f.name.toLowerCase() + ': ' + f.teaser;
+  const f = todayFormat();
+  return T.talk.teaser(!!FORMATS[f].rare, T.talk.formats[f].name, T.talk.formats[f].teaser);
 }
 
 // today's scene, when there is one
@@ -115,36 +114,21 @@ function pickTargets(n = 3): string[] {
 }
 
 function scenePrompt(f: FormatId, name: string, traits: string, extra: string, targets: string[]): string {
-  const fm = FORMATS[f];
-  return `Придумай короткую ролевую сцену для разговорной практики английского. Уровень ученика ${cefr(S.level)}, подача: ${tone(S.level)}.
-Роль персонажа (написано ему): ${fm.brief}${extra ? '\n' + (f === 'guest' ? 'Гость: ' : 'Ситуация: ') + extra : ''}
-Персонаж: ${name}, характер: ${traits}. Он живой человек в этой ситуации, а не ведущий игры: не объясняет правил и не говорит, что можно спросить; разговор без давления.${
-    targets.length
-      ? `\nСитуация должна давать ученику повод самому сказать слова: ${targets.join(', ')}. Сам персонаж эти слова не произносит.`
-      : ''
-  }
-Персонаж начинает разговор: первая реплика короткая, до 25 слов, в его характере и сразу втягивает ученика${
-    f === 'twenty' ? ', с правилами игры' : ''
-  }.
-Формат ответа:
-{"title":"название сцены по-русски, до 4 слов, без имени персонажа и без названия формата","role":"кто персонаж, по-русски, до 6 слов, без имени и без характера","task":"что нужно сделать ученику, по-русски, до 10 слов","secret":"${
-    fm.secret ? 'разгадка или загаданное слово, по-английски' : 'пустая строка'
-  }","opening":{"en":"первая реплика","ru":"перевод"}}`;
+  return T.ai.scene({
+    format: f,
+    secret: !!FORMATS[f].secret,
+    name,
+    traits,
+    extra,
+    targets,
+    level: cefr(S.level),
+    tone: tone(S.level),
+    brief: T.talk.formats[f].brief,
+  });
 }
 
 function context(c: TalkScene): string {
-  const f = FORMATS[c.format];
-  return `Ты ${c.name}, ${c.role}. Собеседник учит английский, уровень ${cefr(S.level)}: говори просто, как с иностранцем, но естественно.
-${f.brief}${c.extra ? '\n' + (c.format === 'guest' ? 'Кто ты: ' : 'Где вы: ') + c.extra : ''}
-Чего хочет собеседник: ${c.task}.${c.secret ? `\nЧто знаешь только ты: ${c.secret}. Прямо не говори.` : ''}
-Как говорить:
-- ты живой человек в этой ситуации, а не ведущий, учитель или помощник; никогда не говори о правилах, задании, уроке, о том, что собеседник может спросить или сделать; не хвали и не успокаивай его;
-- реагируй по-человечески: удивление, шутка, своё мнение, встречный вопрос, иногда сам расскажи что-то своё;
-- если собеседник застрял, ушёл от темы или ответил невпопад, ответь в образе и сам продвинь разговор новой деталью;
-- характер (${c.traits}) проявляется слегка, не в каждой реплике; темп обычного разговора, без давления;
-- не повторяй свои прежние фразы; реплика короткая, до 25 слов.${
-    c.targets.length ? `\nНе произноси слова ${c.targets.join(', ')}: их собеседник скажет сам.` : ''
-  }`;
+  return T.ai.sceneContext({ ...c, level: cefr(S.level), brief: T.talk.formats[c.format].brief });
 }
 
 // the chat scrolled to its last line
@@ -165,23 +149,23 @@ let making: Promise<void> | null = null;
 async function makeScene(format: FormatId): Promise<void> {
   const k = talkState();
   const name = pick(NAMES);
-  const traits = pick(TRAITS);
+  const traits = pick(T.talk.traits);
   const extra =
     format === 'guest'
-      ? `${pick(GUESTS)}; объяснить ему нужно: ${pick(GUEST_TOPICS)}`
+      ? T.talk.guestExtra(pick(T.talk.guests), pick(T.talk.guestTopics))
       : format === 'scene'
-        ? pick(SETTINGS)
+        ? pick(T.talk.settings)
         : '';
   const targets = pickTargets();
   const r = await ask(scenePrompt(format, name, traits, extra, targets));
   const open = r && r.opening && r.opening.en ? r.opening : null;
-  if (!open) throw new Error('модель не придумала сцену');
+  if (!open) throw new Error(T.err.noScene);
   const day = DAY();
   k.cur = {
     id: Date.now().toString(36),
     day,
     format,
-    title: r.title || FORMATS[format].name,
+    title: r.title || T.talk.formats[format].name,
     role: r.role || '',
     task: r.task || '',
     name,
@@ -190,7 +174,7 @@ async function makeScene(format: FormatId): Promise<void> {
     secret: r.secret || '',
     targets,
     used: {},
-    turns: [{ who: 'them', en: open.en, ru: open.ru || '' }],
+    turns: [{ who: 'them', en: open.en, ru: meaningOf(open) }],
   };
   k.draft = '';
   k.played.push({ day, format });
@@ -211,7 +195,7 @@ export async function ensureScene(quiet = false): Promise<void> {
   }
   making = makeScene(todayFormat())
     .catch((e) => {
-      if (!quiet) k.err = (e as Error).message || 'не вышло';
+      if (!quiet) k.err = (e as Error).message || T.err.failed;
     })
     .finally(() => {
       making = null;
@@ -237,7 +221,7 @@ export async function moreTalk(): Promise<void> {
   paint();
   making = makeScene(pick(pool.length ? pool : COMMON))
     .catch((e) => {
-      k.err = (e as Error).message || 'не вышло';
+      k.err = (e as Error).message || T.err.failed;
     })
     .finally(() => {
       making = null;
@@ -288,7 +272,7 @@ export async function talkSend(text: string): Promise<void> {
     if (r.done) await finishTalk(c);
   } catch (e) {
     stream = null;
-    k.err = (e as Error).message || 'не вышло';
+    k.err = (e as Error).message || T.err.failed;
     // the line goes back to the input, to be sent again
     if (!c.done && c.turns[c.turns.length - 1]?.who === 'me') {
       c.turns.pop();
@@ -312,7 +296,7 @@ export async function endTalk(): Promise<void> {
   try {
     await finishTalk(c);
   } catch (e) {
-    k.err = (e as Error).message || 'не вышло';
+    k.err = (e as Error).message || T.err.failed;
   }
   k.busy = false;
   save();
@@ -324,11 +308,8 @@ async function finishTalk(c: TalkScene): Promise<void> {
   const k = talkState();
   const said = c.turns.some((t) => t.who === 'me');
   const review = said
-    ? await chatReview(
-        `Сцена: ${c.title} (${FORMATS[c.format].name}). Задача ученика: ${c.task}.${c.secret ? ` Разгадка: ${c.secret}.` : ''} В разборе скажи, справился ли ученик${c.secret ? ', и назови разгадку' : ''}.`,
-        c.turns,
-      )
-    : { summary: 'Сцена закончилась без ответов.', fixes: [], phrases: [] };
+    ? await chatReview(T.ai.sceneReview(c.title, T.talk.formats[c.format].name, c.task, c.secret), c.turns)
+    : { summary: T.talk.noAnswers, fixes: [], phrases: [] };
   c.review = review;
   c.done = true;
   c.cards = fixCards(review);
@@ -350,16 +331,21 @@ function fixCards(review: ChatReview): string[] {
     const g = fixGap(f.wrong, f.right, (w) => !!RANK![w]);
     if (!g || out.indexOf(g.word) >= 0) return;
     const w = g.word;
-    const old = (BANK[w] || []).filter((x: { sentence?: string }) => hasGapSentence(x.sentence));
+    const all = (BANK[w] || []).filter((x: { sentence?: string }) => hasGapSentence(x.sentence));
+    const old = all.filter(sameLang);
     const card = {
       sentence: g.sentence,
-      ru: f.ru || '',
-      word_ru: (old[0] && old[0].word_ru) || S.mt[w] || '',
+      ru: LANG === 'en' ? hideWord(f.ru || '', w) : f.ru || '',
+      word_ru: wordMeaning(w),
       ipa: (old[0] && old[0].ipa) || '',
       forms: (old[0] && old[0].forms) || '',
-      tip: `в разговоре было: «${f.wrong}»`,
+      tip: T.talk.slip(f.wrong),
+      lang: LANG,
     };
-    BANK[w] = [card].concat(old).slice(0, 2);
+    BANK[w] = [card]
+      .concat(old)
+      .slice(0, 2)
+      .concat(all.filter((x: { lang?: string }) => !sameLang(x)));
     const s = v.srs[w];
     if (!s || s.skip) v.srs[w] = newSrsCard(DAY());
     else s.due = DAY();
@@ -386,7 +372,7 @@ export function talkSummary(): { name: string; used: number; targets: number; ca
   const c = todayScene();
   if (!c || !c.done) return null;
   return {
-    name: FORMATS[c.format].name,
+    name: T.talk.formats[c.format].name,
     used: Object.keys(c.used).length,
     targets: c.targets.length,
     cards: (c.cards || []).length,

@@ -1,3 +1,4 @@
+import { LANG } from '../../i18n';
 import { S } from '../../core/persist';
 
 export interface GoalScene {
@@ -64,6 +65,9 @@ export interface GoalPhrase {
   en: string;
   ru: string;
 }
+
+// a scenario has a name in English beside the Russian one
+export const sceneName = (s: GoalScene): string => (LANG === 'en' && s.en ? s.en : s.ru);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function goalState(): any {

@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { paint } from '../core/paint';
 import { MKEY } from '../core/keys';
 
@@ -57,7 +58,7 @@ export async function loadModels(force?: boolean): Promise<void> {
       /* ignore */
     }
   } catch (e) {
-    MERR = 'не удалось получить список: ' + (e as Error).message;
+    MERR = T.err.models((e as Error).message);
   }
   MLOAD = false;
   paint();

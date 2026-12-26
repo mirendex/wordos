@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { esc } from '../lib/scale';
 import { paint } from '../core/paint';
 import { errHint } from '../lib/json';
@@ -26,9 +27,9 @@ export function chatLogHtml(turns: ChatTurn[], key: string, stream: string | nul
         ${t.fix ? `<div class="sub" style="color:var(--red)">${esc(t.fix)}</div>` : ''}
         ${
           t.who === 'them'
-            ? `<div class="rowb"><button class="btn sm" data-speak="${esc(t.en)}">звук</button>${
+            ? `<div class="rowb"><button class="btn sm" data-speak="${esc(t.en)}">${T.common.sound}</button>${
                 t.ru
-                  ? `<button class="btn sm" data-chatru="${esc(id)}">${shown ? 'скрыть' : 'перевод'}</button>`
+                  ? `<button class="btn sm" data-chatru="${esc(id)}">${shown ? T.chat.hide : T.chat.show}</button>`
                   : ''
               }</div>`
             : ''
@@ -58,17 +59,17 @@ export function chatBusyHtml(label: string): string {
 
 export function chatInputHtml(id: string, send: string, voice: string, value = ''): string {
   return `<div class="rowb" style="margin-top:10px">
-      <input class="answ" id="${id}" value="${esc(value)}" placeholder="ответь на английском" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="send">
+      <input class="answ" id="${id}" value="${esc(value)}" placeholder="${T.chat.placeholder}" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="send">
     </div>
-    <div class="rowb"><button class="btn p" ${send}="1">Отправить</button>
-      <button class="btn" ${voice}="1">голос</button></div>`;
+    <div class="rowb"><button class="btn p" ${send}="1">${T.chat.send}</button>
+      <button class="btn" ${voice}="1">${T.voice.button}</button></div>`;
 }
 
 export function fixesHtml(fixes: ChatFix[], note?: (f: ChatFix) => string): string {
   return fixes
     .map(
       (f) =>
-        `<div class="l">«${esc(f.wrong)}» → <b>${esc(f.right)}</b> · ${esc(f.why)}${note ? note(f) : ''}</div>`,
+        `<div class="l">${T.common.quote(esc(f.wrong))} → <b>${esc(f.right)}</b> · ${esc(f.why)}${note ? note(f) : ''}</div>`,
     )
     .join('');
 }

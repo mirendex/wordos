@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { byWordsLevel, cefr } from '../lib/scale';
 import { paint } from '../core/paint';
 import { S, save } from '../core/persist';
@@ -46,15 +47,15 @@ function sliderSet(clientX: number, el: HTMLElement, commit: boolean): void {
   (el.querySelector('.pfill') as HTMLElement).style.width = (nToPct(n) * 100).toFixed(1) + '%';
   (el.querySelector('.pknob') as HTMLElement).style.left = (nToPct(n) * 100).toFixed(1) + '%';
   const ct = document.getElementById('covtxt');
-  if (ct) ct.innerHTML = '<b>' + n + '</b> слов закрывают <b>' + cover(n).toFixed(1) + '%</b> любого текста';
+  if (ct) ct.innerHTML = T.scale.cover(n, cover(n).toFixed(1));
   const ch = document.querySelector('.chart');
   if (ch) ch.innerHTML = chartSvg(n);
   const dt = document.getElementById('demotxt');
   if (dt) dt.innerHTML = demoHtml(n);
   const sb = document.querySelector('[data-setbase]');
-  if (sb) sb.textContent = 'Знаю первые ' + n;
+  if (sb) sb.textContent = T.scale.knowFirst(n);
   const lp = document.getElementById('lvlpreview');
-  if (lp) lp.textContent = 'это примерно уровень ' + cefr(byWordsLevel(n));
+  if (lp) lp.textContent = T.scale.level(cefr(byWordsLevel(n)));
   if (commit) {
     save();
     paint();

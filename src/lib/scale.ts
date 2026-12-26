@@ -1,3 +1,5 @@
+import { T } from '../i18n';
+
 export const esc = (s: unknown): string =>
   String(s == null ? '' : s).replace(
     /[&<>"]/g,
@@ -41,13 +43,4 @@ export function median(nums: number[]): number {
 export const cefr = (v: number): string =>
   v < 15 ? 'A1' : v < 30 ? 'A2' : v < 44 ? 'A2+' : v < 58 ? 'B1' : v < 72 ? 'B1+' : v < 87 ? 'B2' : 'C1';
 
-export const tone = (v: number): string =>
-  v < 30
-    ? 'самые простые слова, короткие фразы без сложной грамматики'
-    : v < 44
-      ? 'короткие простые предложения, базовая лексика'
-      : v < 58
-        ? 'обычная рабочая переписка, средняя длина'
-        : v < 72
-          ? 'живой английский носителя, фразовые глаголы и идиомы'
-          : 'быстрый носительский английский, сложные конструкции';
+export const tone = (v: number): string => T.tone[v < 30 ? 0 : v < 44 ? 1 : v < 58 ? 2 : v < 72 ? 3 : 4];

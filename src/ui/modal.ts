@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { esc } from '../lib/scale';
 import { paint } from '../core/paint';
 
@@ -50,7 +51,7 @@ export function modalHtml(): string {
   const m = MODAL;
   return `<div class="shade" data-shade></div>
   <div class="modal">
-    <div class="bar"><div class="lines"><span>${esc(m.title || 'система')}</span></div><button class="x" data-mclose="1">x</button></div>
+    <div class="bar"><div class="lines"><span>${esc(m.title || T.modal.system)}</span></div><button class="x" data-mclose="1">x</button></div>
     <div class="mbody">
       ${m.icon ? `<div class="micon">${m.icon}</div>` : ''}
       <div class="mtext">${esc(m.text || '')}</div>
@@ -58,10 +59,10 @@ export function modalHtml(): string {
       <div class="rowb">
         ${
           m.kind === 'ask'
-            ? '<button class="btn p" data-mok="1">Сохранить</button><button class="btn" data-mclose="1">Отмена</button>'
+            ? `<button class="btn p" data-mok="1">${T.modal.save}</button><button class="btn" data-mclose="1">${T.modal.cancel}</button>`
             : m.okText
-              ? `<button class="btn p" data-mok="1">${esc(m.okText)}</button><button class="btn" data-mclose="1">${esc(m.cancelText || 'Отмена')}</button>`
-              : '<button class="btn p" data-mclose="1">Понятно</button>'
+              ? `<button class="btn p" data-mok="1">${esc(m.okText)}</button><button class="btn" data-mclose="1">${esc(m.cancelText || T.modal.cancel)}</button>`
+              : `<button class="btn p" data-mclose="1">${T.modal.ok}</button>`
         }
       </div>
     </div>

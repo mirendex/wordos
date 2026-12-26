@@ -1,3 +1,5 @@
+import { T } from '../i18n';
+
 export interface BankCard {
   w?: string;
   sentence?: string;
@@ -31,17 +33,19 @@ export function objects(s: string): string[] {
   return out;
 }
 
+// errors that already say what to do
+const OWN_WORDS = ['badKey', 'noMoney', 'tooOften', 'noKey'] as const;
+
 export function errHint(msg: unknown): string {
   msg = String(msg || '');
   if (/failed to fetch|network ?error|load failed|networkrequest/i.test(msg as string))
-    return 'Не получилось подключиться к OpenRouter — проверь интернет-соединение и попробуй ещё раз. Дело не в модели.';
-  if (/batch api|only available through/i.test(msg as string))
-    return 'Эта модель работает только через пакетную обработку (Batch API) и не годится для обычных запросов. Выбери другую модель в SETUP.';
-  if (/json|response_format|schema|пустой ответ|не JSON/i.test(msg as string))
-    return 'Обычно виновата модель: мелкие не держат формат. Смени её в SETUP.';
-  if (/ключ не принят|нет средств|слишком часто|нет ключа|опиши, к чему|выбери дату/i.test(msg as string))
-    return '';
-  return 'Если это повторяется — попробуй другую модель в SETUP.';
+    return T.err.hintNetwork;
+  if (/batch api|only available through/i.test(msg as string)) return T.err.hintBatch;
+  if (/json|response_format|schema|пустой ответ|empty answer|не JSON/i.test(msg as string))
+    return T.err.hintJson;
+  if (OWN_WORDS.some((k) => (msg as string).toLowerCase().indexOf(T.err[k].toLowerCase()) >= 0)) return '';
+  if (msg === T.goal.needDesc || msg === T.goal.needDate) return '';
+  return T.err.hintOther;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,7 +101,7 @@ export function cutJson(s: string): any {
     }
   }
   if (Object.keys(pairs).length) return pairs;
-  throw new Error('модель вернула не JSON');
+  throw new Error(T.err.notJson);
 }
 
 // the text of a string field in a JSON object that is still being written: as much of it as has

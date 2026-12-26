@@ -1,3 +1,4 @@
+import { setLang, startLang } from '../i18n';
 import './storage';
 import { BKEY, KEY, MKEY, WKEY } from './keys';
 import { restoreModelsCache } from '../services/models';
@@ -5,10 +6,11 @@ import { restoreModelsCache } from '../services/models';
 export const FRESH = {
   v: 2,
   level: 40,
-  words: [] as { en: string; ru: string }[],
+  words: [] as { en: string; ru: string; lang?: string }[],
   notes: [] as { wrong: string; right: string; why?: string }[],
   read: {} as Record<string, unknown>,
-  mt: {} as Record<string, string>,
+  mt: {} as Record<string, string>, // free translations of single words, and
+  defs: {} as Record<string, string>, // their definitions for the English interface
   cfg: { key: '', model: 'openai/gpt-4o-mini', haptic: true } as Record<string, unknown>,
 };
 
@@ -87,6 +89,9 @@ export async function load(): Promise<void> {
   delete S.read.spare; // left by a version that wrote the next text ahead
   if (!S.icons || typeof S.icons !== 'object') S.icons = {};
   if (!S.mt || typeof S.mt !== 'object') S.mt = {};
+  if (!S.defs || typeof S.defs !== 'object') S.defs = {};
+  S.cfg.lang = startLang(S.cfg.lang, !!(r && r.value), navigator.languages || [navigator.language || '']);
+  setLang(S.cfg.lang);
   if (typeof S.level !== 'number') S.level = 40;
   if (!BANK || typeof BANK !== 'object') BANK = {};
   try {

@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { S } from '../core/persist';
 import { dialog } from '../ui/modal';
 
@@ -126,7 +127,7 @@ export function hapValue(step: number = hapStep()): number {
 }
 
 export function hapText(step: number = hapStep()): string {
-  return step <= 0 ? 'сила: <b>0</b> · отклик выключен' : 'сила: <b>' + hapValue(step) + '</b> из 100';
+  return step <= 0 ? T.hap.off : T.hap.strength(hapValue(step));
 }
 
 // the same 0..100, on the scale the length-based fallback and the impact styles were made for
@@ -264,9 +265,7 @@ export function hapticTest(): void {
   haptic('win');
   setTimeout(() => haptic('no'), 400);
   dialog({
-    title: 'отклик',
-    text: has
-      ? 'Если телефон не отозвался, проверь системную настройку: Настройки, Звук и вибрация, Вибрация и отклик.'
-      : 'Похоже, этот телефон вообще не умеет вибрировать.',
+    title: T.hap.title,
+    text: has ? T.hap.checkSettings : T.hap.none,
   });
 }

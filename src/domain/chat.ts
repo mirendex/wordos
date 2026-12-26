@@ -1,3 +1,5 @@
+import { T } from '../i18n';
+import { meaningOf } from '../lib/meaning';
 import { ask, askStream, Prompt } from '../services/llm';
 import { partialField } from '../lib/json';
 
@@ -25,7 +27,7 @@ export interface ChatReview {
 }
 
 export function history(turns: ChatTurn[]): string {
-  return turns.map((t) => (t.who === 'me' ? 'Ученик: ' : 'Собеседник: ') + t.en).join('\n');
+  return turns.map((t) => (t.who === 'me' ? T.ai.me : T.ai.them) + t.en).join('\n');
 }
 
 // The character's next line. The model gets the scene as its instructions and the talk as real
@@ -38,12 +40,7 @@ export async function chatReply(
   onText?: (reply: string) => void,
 ): Promise<{ reply: string; ru: string; fix: string; done: boolean }> {
   const prompt: Prompt = {
-    system: `${context}
-Отвечай одной короткой репликой на английском, живой разговорной речью. Если задача ученика уже выполнена, закончи сцену своей репликой.${
-      finish ? '\nСцена подходит к концу: закончи её этой репликой, done: true.' : ''
-    }
-Формат ответа:
-{"reply":"твоя реплика на английском","ru":"перевод реплики","fix":"если в последней реплике ученика была ошибка - как правильно, до 10 слов, например: Where did you see it?; иначе пустая строка","done":true или false}`,
+    system: T.ai.reply(context, finish),
     messages: turns.map((t) => ({
       role: t.who === 'me' ? ('user' as const) : ('assistant' as const),
       content: t.who === 'me' ? t.en : JSON.stringify({ reply: t.en }),
@@ -54,7 +51,7 @@ export async function chatReply(
   const r = onText
     ? await askStream(prompt, (raw) => onText(partialField(raw, 'reply') || ''))
     : await ask(prompt);
-  return { reply: r.reply || '', ru: r.ru || '', fix: r.fix || '', done: !!r.done || finish };
+  return { reply: r.reply || '', ru: meaningOf(r), fix: r.fix || '', done: !!r.done || finish };
 }
 
 // the learner's last line gets the fix of it, under its own bubble
@@ -68,15 +65,14 @@ export function attachFix(turns: ChatTurn[], fix: string): void {
 }
 
 export async function chatReview(context: string, turns: ChatTurn[]): Promise<ChatReview> {
-  const r = await ask(`Ролевой диалог закончен. ${context}
-Полная история:
-${history(turns)}
-Дай короткий разбор для ученика.
-Формат ответа:
-{"summary":"как прошло, по-русски, 1-2 предложения","fixes":[{"wrong":"цитата ученика","right":"исправление","why":"по-русски, до 8 слов","ru":"перевод исправленной фразы"}],"phrases":[{"en":"удачная фраза из диалога","ru":"перевод"}]}`);
+  const r = await ask(T.ai.review(context, history(turns)));
   return {
     summary: r.summary || '',
-    fixes: (Array.isArray(r.fixes) ? r.fixes : []).filter((f: ChatFix) => f && f.wrong && f.right),
-    phrases: (Array.isArray(r.phrases) ? r.phrases : []).filter((p: { en?: string }) => p && p.en),
+    fixes: (Array.isArray(r.fixes) ? r.fixes : [])
+      .filter((f: ChatFix) => f && f.wrong && f.right)
+      .map((f: ChatFix) => ({ wrong: f.wrong, right: f.right, why: f.why || '', ru: meaningOf(f) })),
+    phrases: (Array.isArray(r.phrases) ? r.phrases : [])
+      .filter((p: { en?: string }) => p && p.en)
+      .map((p: { en: string; ru?: string }) => ({ en: p.en, ru: meaningOf(p) })),
   };
 }

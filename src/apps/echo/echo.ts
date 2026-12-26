@@ -1,3 +1,5 @@
+import { T } from '../../i18n';
+import { sentenceMeaning } from '../../domain/bank';
 import { esc, cefr } from '../../lib/scale';
 import { echoScore, hasGapSentence } from '../../lib/text';
 import { paint } from '../../core/paint';
@@ -6,7 +8,7 @@ import { ask } from '../../services/llm';
 import { CAPSR, SR, speak } from '../../platform/speech';
 import { haptic } from '../../platform/haptics';
 import { logSkill } from '../../domain/today';
-import { talkLine } from '../listen/listen';
+import { talkLine, toLines } from '../listen/listen';
 import { dialog } from '../../ui/modal';
 import { winByApp, Win } from '../../ui/windows';
 import { echoLen, echoState } from './state';
@@ -20,7 +22,7 @@ export function echoPick(): boolean {
       if (!hasGapSentence(c.sentence)) return;
       const s = String(c.sentence).replace('___', w).trim();
       const n = s.split(/\s+/).length;
-      if (n >= lo && n <= hi) out.push({ en: s, ru: c.ru || '' });
+      if (n >= lo && n <= hi) out.push({ en: s, ru: sentenceMeaning(c) });
     });
   });
   ((S.listen && S.listen.pool) || []).forEach((x: { en: string; ru: string }) => {
@@ -48,17 +50,13 @@ export async function echoGen(): Promise<void> {
   e.err = '';
   paint(true);
   try {
-    const r = await ask(`Придумай 8 английских фраз для тренировки произношения вслух.
-Уровень ${cefr(S.level)}. Длина ${lo}-${hi} слов. Живая разговорная речь: рабочие созвоны, быт, короткие реплики. Без редких имён и цифр.${talkLine()}
-Формат ответа:
-{"lines":[{"en":"фраза","ru":"перевод"}]}`);
-    const lines = (Array.isArray(r.lines) ? r.lines : []).filter((x: { en?: string }) => x && x.en);
-    if (!lines.length) throw new Error('пусто');
+    const lines = toLines(await ask(T.ai.echo(cefr(S.level), lo, hi, talkLine())));
+    if (!lines.length) throw new Error(T.err.empty);
     e.pool = lines;
     save();
     echoPick();
   } catch (err) {
-    e.err = (err as Error).message || 'не вышло';
+    e.err = (err as Error).message || T.err.failed;
   }
   w.data.busy = false;
   paint(true);
@@ -70,7 +68,7 @@ export async function echoSay(): Promise<void> {
   if (e.rec) return;
   const P = CAPSR();
   if (!P && !SR) {
-    dialog({ title: 'голос', text: 'На этом телефоне распознавание речи не работает.' });
+    dialog({ title: T.voice.title, text: T.voice.noRecognition });
     return;
   }
   e.err = '';
@@ -78,12 +76,12 @@ export async function echoSay(): Promise<void> {
     if (P) {
       const av = await P.available();
       if (!(av && (av.available || av.speechRecognition))) {
-        dialog({ title: 'голос', text: 'Не вышло включить распознавание речи.' });
+        dialog({ title: T.voice.title, text: T.voice.notStarted });
         return;
       }
       const perm = await P.requestPermissions();
       if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
-        dialog({ title: 'голос', text: 'Нужно разрешение на микрофон.' });
+        dialog({ title: T.voice.title, text: T.voice.needMic });
         return;
       }
       e.rec = true;
@@ -154,7 +152,7 @@ export async function echoSay(): Promise<void> {
     };
     rec.onerror = () => {
       e.rec = false;
-      e.err = 'не расслышал';
+      e.err = T.err.didntHear;
       paint(true);
     };
     rec.onend = () => {
@@ -166,7 +164,7 @@ export async function echoSay(): Promise<void> {
     rec.start();
   } catch (err) {
     e.rec = false;
-    e.err = (err as Error)?.message || 'ошибка';
+    e.err = (err as Error)?.message || T.err.generic;
     paint(true);
   }
 }
@@ -175,20 +173,20 @@ export function echoView(w: Win): string {
   const e = echoState();
   if (w.data.busy)
     return `<div class="loadbox"><div class="pix"><i></i><i></i><i></i><i></i><i></i></div>
-    <b>подбираю фразы</b><span>под уровень ${cefr(S.level)}</span><div class="scan"></div></div>`;
+    <b>${T.echo.busy}</b><span>${T.echo.level(cefr(S.level))}</span><div class="scan"></div></div>`;
   const avg = e.acc.length ? Math.round(e.acc.reduce((a: number, b: number) => a + b, 0) / e.acc.length) : 0;
   if (!e.cur && !echoPick())
-    return `<h3 class="h">Повтори вслух</h3>
-    <p class="sub">Фраза звучит, ты повторяешь её вслух, приложение слушает и показывает, какие слова не разобрало.</p>
+    return `<h3 class="h">${T.echo.title}</h3>
+    <p class="sub">${T.echo.sub}</p>
     <div class="tiles">
-      <div class="tile acc"><b>${e.done}</b><span>чисто сказано</span></div>
-      <div class="tile"><b>${avg}%</b><span>средняя точность</span></div>
+      <div class="tile acc"><b>${e.done}</b><span>${T.voice.saidClean}</span></div>
+      <div class="tile"><b>${avg}%</b><span>${T.common.avgAccuracy}</span></div>
     </div>
-    <div class="rowb"><button class="btn p" data-echogen="1">Начать</button></div>
+    <div class="rowb"><button class="btn p" data-echogen="1">${T.common.start}</button></div>
     ${e.err ? `<div class="note"><div class="l">${esc(e.err)}</div></div>` : ''}`;
   const L = e.last;
-  return `<div class="rowsplit"><h3 class="h">Повтори вслух</h3>
-      <span class="sub">точность ${avg}% · чисто ${e.done}</span></div>
+  return `<div class="rowsplit"><h3 class="h">${T.echo.title}</h3>
+      <span class="sub">${T.voice.stats(avg, e.done)}</span></div>
     <div class="sentence" style="font-size:17px">${
       L
         ? L.words
@@ -205,22 +203,22 @@ export function echoView(w: Win): string {
       <div class="ear"><svg width="40" height="40" viewBox="0 0 17 17"><path d="M6 3h5v6a2.5 2.5 0 0 1-5 0z" fill="#EDE7D8" stroke="#16151A"/><path d="M4 8a4.5 4.5 0 0 0 9 0M8.5 13v2" stroke="#39479E" fill="none"/></svg></div>
       <div style="flex:1">
         <div class="rowb" style="margin:0">
-          <button class="btn" data-say="${esc(e.cur.en)}">Послушать</button>
-          <button class="btn p ${e.rec ? 'r' : ''}" data-echosay="1" ${e.rec ? 'disabled' : ''}>${e.rec ? 'слушаю...' : 'Сказать'}</button>
+          <button class="btn" data-say="${esc(e.cur.en)}">${T.common.listen}</button>
+          <button class="btn p ${e.rec ? 'r' : ''}" data-echosay="1" ${e.rec ? 'disabled' : ''}>${e.rec ? T.voice.listeningNow : T.voice.say}</button>
         </div>
-        ${e.heard ? `<div class="sub" style="margin-top:8px">услышал: ${esc(e.heard)}</div>` : ''}
+        ${e.heard ? `<div class="sub" style="margin-top:8px">${T.voice.heard}${esc(e.heard)}</div>` : ''}
       </div>
     </div>
 
     ${
       L
-        ? `<div class="note"><div class="l">точность: <b>${L.pct}%</b>${L.pct >= 85 ? ' · чисто' : L.pct >= 60 ? ' · почти' : ' · попробуй ещё'}
-      <p>зелёное услышано верно, жёлтое почти, красное не разобрано</p></div>
-      <div class="rowb"><button class="btn sm" data-echoslow="1">Медленно</button>
-        <button class="btn p sm" data-echonext="1">Следующая</button></div></div>`
-        : `<div class="rowb"><button class="btn sm" data-echoslow="1">Медленно</button>
-      <button class="btn sm" data-echonext="1">Другая фраза</button>
-      <button class="btn sm" data-echogen="1">Свежие</button></div>`
+        ? `<div class="note"><div class="l">${T.voice.accuracy}<b>${L.pct}%</b>${' · ' + (L.pct >= 85 ? T.voice.clean : L.pct >= 60 ? T.voice.nearly : T.voice.tryAgain)}
+      <p>${T.voice.legend}</p></div>
+      <div class="rowb"><button class="btn sm" data-echoslow="1">${T.common.slow}</button>
+        <button class="btn p sm" data-echonext="1">${T.voice.nextOne}</button></div></div>`
+        : `<div class="rowb"><button class="btn sm" data-echoslow="1">${T.common.slow}</button>
+      <button class="btn sm" data-echonext="1">${T.voice.otherPhrase}</button>
+      <button class="btn sm" data-echogen="1">${T.common.fresh}</button></div>`
     }
     ${e.err ? `<div class="note"><div class="l">${esc(e.err)}</div></div>` : ''}`;
 }

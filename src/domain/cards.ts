@@ -1,7 +1,11 @@
+import { LANG, T } from '../i18n';
+import { cefr } from '../lib/scale';
+import { hideWord, meaningOf, wordMeaningOf } from '../lib/meaning';
+import { cardsHere } from './bank';
 import { hasGapSentence } from '../lib/text';
 import { DAY, PLUS } from '../core/util';
 import { paint } from '../core/paint';
-import { BANK, save, scheduleBankSave } from '../core/persist';
+import { BANK, S, save, scheduleBankSave } from '../core/persist';
 import { winByApp } from '../ui/windows';
 import { ask } from '../services/llm';
 import { speak } from '../platform/speech';
@@ -17,7 +21,7 @@ export function bankSplit(): { fresh: number; review: number } {
   let fresh = 0;
   let review = 0;
   Object.keys(BANK).forEach((w) => {
-    if (!(BANK[w] && BANK[w].length)) return;
+    if (!cardsHere(w).length) return;
     if (v.srs[w]) review++;
     else fresh++;
   });
@@ -56,10 +60,10 @@ export function needWords(limit: number, horizon = 60): string[] {
   const v = vocabState();
   const out: string[] = [];
   Object.keys(v.srs).forEach((w) => {
-    if (v.srs[w].due <= PLUS(3) && !v.srs[w].skip && !(BANK[w] || []).length) out.push(w);
+    if (v.srs[w].due <= PLUS(3) && !v.srs[w].skip && !cardsHere(w).length) out.push(w);
   });
   nextNew(horizon).forEach((x) => {
-    if (out.length < limit && !(BANK[x.w] || []).length) out.push(x.w);
+    if (out.length < limit && !cardsHere(x.w).length) out.push(x.w);
   });
   return out.slice(0, limit);
 }
@@ -70,25 +74,24 @@ export async function fetchBatch(list: string[]): Promise<number> {
     .filter((w) => v.seen[w])
     .map((w) => w + ': "' + v.seen[w] + '"')
     .join('; ');
-  const r = await ask(`Слова: ${list.join(', ')}.
-Для каждого слова придумай одно предложение на английском (6-12 слов) из рабочей или бытовой речи, где это слово заменено на ___ (три подчёркивания). Слово должно однозначно подходить в пропуск.
-${avoid ? 'Для этих слов нужно ДРУГОЕ предложение, не повторяй: ' + avoid : ''}
-Формат ответа:
-{"cards":[{"w":"слово","sentence":"текст с ___","ru":"перевод предложения","word_ru":"перевод слова","ipa":"транскрипция","forms":"формы слова или пустая строка","tip":"заметка по-русски или пустая строка"}]}`);
+  const lang = LANG; // the one asked for, whatever is on the screen when the answer comes
+  const r = await ask(T.ai.cards(list, avoid, cefr(S.level)));
   let added = 0;
   (Array.isArray(r.cards) ? r.cards : []).forEach((c: Record<string, string>) => {
     if (!c || typeof c !== 'object') return;
     const w = String(c.w || '').toLowerCase();
     if (!w || !c.sentence || String(c.sentence).indexOf('___') < 0) return;
     if (!BANK[w]) BANK[w] = [];
-    if (BANK[w].length < 2) {
+    const clue = (s: string) => (lang === 'en' ? hideWord(s, w) : s);
+    if (BANK[w].filter((x: { lang?: string }) => (x.lang || 'ru') === lang).length < 2) {
       BANK[w].push({
         sentence: c.sentence,
-        ru: c.ru || '',
-        word_ru: c.word_ru || '',
+        ru: clue(meaningOf(c)),
+        word_ru: clue(wordMeaningOf(c)),
         ipa: c.ipa || '',
         forms: c.forms || '',
         tip: c.tip || '',
+        lang,
       });
       added++;
     }
@@ -122,21 +125,26 @@ export async function prefetch(quiet?: boolean, horizon?: number): Promise<void>
 export function wordStatus(w: string): string {
   const v = vocabState();
   const s = v.srs[w];
-  if (s && s.skip) return 'отмечено как знакомое';
-  if (s && s.b >= 4) return 'выучено, ступень ' + (s.b + 1) + '/7';
-  if (s) return 'в работе, ступень ' + (s.b + 1) + '/7, возврат ' + (s.due <= DAY() ? 'сегодня' : s.due);
-  if (v.known[w]) return 'в блокноте';
-  return 'ещё не бралось';
+  if (s && s.skip) return T.vocab.status.familiar;
+  if (s && s.b >= 4) return T.vocab.status.learned(s.b + 1);
+  if (s) return T.vocab.status.learning(s.b + 1, s.due <= DAY() ? T.common.today : s.due);
+  if (v.known[w]) return T.vocab.status.inNotes;
+  return T.vocab.status.fresh;
 }
 
-const hasUsable = (w: string) =>
-  (BANK[w] || []).some((c: { sentence?: string }) => hasGapSentence(c.sentence));
+const usable = (c: { sentence?: string }) => hasGapSentence(c.sentence);
+const hasUsable = (w: string) => cardsHere(w).some(usable);
+// a card written in the other language will do when a new one can't be had: its sentence is English
+// all the same, only its meanings are left out (see sentenceMeaning)
+const hasAny = (w: string) => (BANK[w] || []).some(usable);
 
 // takes a card for `w` out of the bank for the queue, dropping any stale malformed ones
 function takeCard(w: string, rev: boolean) {
   const v = vocabState();
-  BANK[w] = (BANK[w] || []).filter((c: { sentence?: string }) => hasGapSentence(c.sentence));
-  const card = BANK[w].length > 1 ? BANK[w].shift() : BANK[w][0];
+  BANK[w] = (BANK[w] || []).filter(usable);
+  const mine = cardsHere(w);
+  const card = mine[0] || BANK[w][0];
+  if (mine.length > 1) BANK[w].splice(BANK[w].indexOf(card), 1);
   v.seen[w] = card.sentence;
   return Object.assign({ w, rev }, card);
 }
@@ -177,8 +185,9 @@ export async function loadCards(more = false): Promise<void> {
     paint();
     return;
   }
-  const ready = all.filter(hasUsable);
-  const miss = all.filter((w) => !hasUsable(w));
+  const canAsk = navigator.onLine && !!(S.cfg && S.cfg.key);
+  const ready = all.filter(canAsk ? hasUsable : hasAny);
+  const miss = all.filter((w) => ready.indexOf(w) < 0);
   v.offline = !ready.length && miss.length && !navigator.onLine ? 1 : 0;
   v.queue = ready.map((w) => takeCard(w, due.indexOf(w) >= 0));
   dealing = navigator.onLine ? miss.slice(0, 6) : [];
@@ -200,7 +209,7 @@ export async function loadCards(more = false): Promise<void> {
     if (my === run && !v.queue.length) v.err = (e as Error).message;
   }
   if (my !== run) return;
-  const came = dealing.filter(hasUsable);
+  const came = dealing.filter(hasAny);
   const wasEmpty = !v.queue.length;
   v.queue = v.queue.concat(came.map((w) => takeCard(w, due.indexOf(w) >= 0)));
   dealing = [];

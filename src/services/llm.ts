@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { cutJson } from '../lib/json';
 import { S, save } from '../core/persist';
 import { open } from '../ui/windows';
@@ -7,9 +8,6 @@ import { open } from '../ui/windows';
 export type Prompt =
   | string
   | { system: string; messages: { role: 'user' | 'assistant'; content: string }[]; temperature?: number };
-
-const JSON_ONLY =
-  'Ты возвращаешь только валидный JSON. Никакого текста до или после, никаких markdown-заборов, никаких пояснений. Строго один объект JSON.';
 
 function post(p: Prompt, maxTokens: number, stream: boolean): Promise<Response> {
   const cfg = S.cfg || {};
@@ -21,10 +19,10 @@ function post(p: Prompt, maxTokens: number, stream: boolean): Promise<Response> 
     messages:
       typeof p === 'string'
         ? [
-            { role: 'system', content: JSON_ONLY },
+            { role: 'system', content: T.ai.jsonOnly },
             { role: 'user', content: p },
           ]
-        : [{ role: 'system', content: JSON_ONLY + '\n\n' + p.system }, ...p.messages],
+        : [{ role: 'system', content: T.ai.jsonOnly + '\n\n' + p.system }, ...p.messages],
   };
   if (!cfg.noJsonMode) body.response_format = { type: 'json_object' };
   if (stream) body.stream = true;
@@ -49,16 +47,16 @@ export async function ask(p: Prompt, tries?: number, maxTokens = 3000): Promise<
   const cfg = S.cfg || {};
   if (!cfg.key) {
     open('setup');
-    throw new Error('нет ключа OpenRouter');
+    throw new Error(T.err.noKey);
   }
   tries = tries || 0;
   const res = await post(p, maxTokens, false);
   if (res.status === 401) {
     open('setup');
-    throw new Error('ключ не принят, проверь его в SETUP');
+    throw new Error(T.err.badKey);
   }
-  if (res.status === 402) throw new Error('на балансе OpenRouter нет средств');
-  if (res.status === 429) throw new Error('слишком часто, подожди минуту');
+  if (res.status === 402) throw new Error(T.err.noMoney);
+  if (res.status === 429) throw new Error(T.err.tooOften);
   if (!res.ok) {
     let t = '';
     try {
@@ -85,29 +83,15 @@ export async function ask(p: Prompt, tries?: number, maxTokens = 3000): Promise<
   const roomier = cut ? Math.min(maxTokens * 2, 8000) : maxTokens;
   if (!raw) {
     if (tries < 1) return ask(p, tries + 1, roomier);
-    throw new Error('модель вернула пустой ответ, попробуй другую в SETUP');
+    throw new Error(T.err.emptyReply);
   }
   try {
     return cutJson(raw);
   } catch (e) {
-    if (tries < 1)
-      return ask(
-        cut
-          ? p
-          : withNote(
-              p,
-              'ВАЖНО: предыдущая попытка вернула не JSON. Ответь ТОЛЬКО объектом JSON, без единого слова вокруг.',
-            ),
-        tries + 1,
-        roomier,
-      );
+    if (tries < 1) return ask(cut ? p : withNote(p, T.ai.jsonRetry), tries + 1, roomier);
     // say what actually came back, so a bad model shows up as such instead of a bare "not JSON"
     const head = String(raw).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    throw new Error(
-      'модель вернула не JSON' +
-        (cut ? ' (ответ оборвался по лимиту длины)' : '') +
-        (head ? ': «' + head + '»' : ''),
-    );
+    throw new Error(T.err.notJson + (cut ? T.err.cutOff : '') + (head ? ': ' + T.common.quote(head) : ''));
   }
 }
 

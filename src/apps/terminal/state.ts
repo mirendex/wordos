@@ -1,13 +1,15 @@
+import { T } from '../../i18n';
 import { Quest } from '../../lib/termfs';
 import { S } from '../../core/persist';
 
-export const QUESTS: Quest[] = [
+type Built = Omit<Quest, 'title' | 'intro' | 'hint' | 'done'>;
+
+// the machines that come with the app; what is said about them is in the texts, T.term.quests
+const BUILT_IN: Built[] = [
   {
     id: 'kestrel',
     name: 'kestrel',
     lock: '0413',
-    title: 'ноутбук Марса',
-    intro: ['kestrel os 1.0 / гостевая сессия', 'Ноутбук ушедшего разработчика. Печатай help.'],
     fs: {
       '~': {
         d: ['mail', 'logs', 'locked'],
@@ -45,15 +47,11 @@ export const QUESTS: Quest[] = [
         },
       },
     },
-    hint: 'Код это месяц и день заморозки API. Дата есть в письме клиента и в строке FROZEN в логе. Четыре цифры, например 0101.',
-    done: 'Первая машина разобрана. Печатай next, чтобы взять следующую.',
   },
   {
     id: 'ferry',
     name: 'ferry',
     lock: '1907',
-    title: 'сервер парома',
-    intro: ['ferry-ops shell / read only', 'Сервер расписания паромов. Что-то сломалось в июле.'],
     fs: {
       '~': {
         d: ['tickets', 'crew', 'archive'],
@@ -91,15 +89,11 @@ export const QUESTS: Quest[] = [
         },
       },
     },
-    hint: 'Дата в тикетах записана как день/месяц, а код нужен как месяц-день. Ищи день отмены вечернего рейса.',
-    done: 'Паром разобран. Печатай next для следующей машины.',
   },
   {
     id: 'atlas',
     name: 'atlas',
     lock: '2140',
-    title: 'узел atlas',
-    intro: ['atlas node / maintenance shell', 'Узел, который падает каждую ночь. Найди, во сколько.'],
     fs: {
       '~': {
         d: ['metrics', 'chat', 'vault'],
@@ -137,10 +131,16 @@ export const QUESTS: Quest[] = [
         },
       },
     },
-    hint: 'Время ночного пика в метриках, формат чч:мм. Код это те же цифры без двоеточия.',
-    done: 'Три готовых машины пройдены. Дальше приложение собирает новые само: печатай new.',
   },
 ];
+
+// the machines so far: the ones that come with the app, then those written for the user
+export const QUESTS: (Quest | Built)[] = BUILT_IN.slice();
+
+export function questAt(i: number): Quest {
+  const q = QUESTS[Math.max(0, Math.min(i, QUESTS.length - 1))];
+  return { ...q, ...(T.term.quests[q.id] || {}) } as Quest;
+}
 
 export interface TermState {
   qi: number;
@@ -181,15 +181,13 @@ export function termInit(): TermState {
     });
   }
   if (!S.term.out.length) {
-    const q = QUESTS[S.term.qi] || QUESTS[0];
-    S.term.out = q.intro.map((x: string) => ({ t: 'sys', x }));
+    S.term.out = questAt(S.term.qi).intro.map((x: string) => ({ t: 'sys', x }));
   }
   return S.term;
 }
 
 export function quest(): Quest {
-  const t = termInit();
-  return QUESTS[Math.min(t.qi, QUESTS.length - 1)];
+  return questAt(termInit().qi);
 }
 
 export function node(path: string) {

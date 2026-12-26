@@ -220,6 +220,14 @@ export function close(k: string): void {
   syncBackGate();
 }
 
+// drops what the windows hold but the state doesn't: a text on the screen stays, its word popup,
+// a checked diary entry and a list of voices go
+export function forgetWindowNotes(): void {
+  W.forEach((w) => {
+    ['pop', 'harvest', 'err', 'res', 'voices'].forEach((k) => delete w.data[k]);
+  });
+}
+
 export function title(w: Win): string {
   if (w.app === 'today') return 'TODAY.EXE';
   if (w.app === 'talk') return 'TALK.EXE';

@@ -1,16 +1,19 @@
+import { LANG, T } from '../i18n';
+import { cefr } from '../lib/scale';
+import { hideWord, meaningOf, wordMeaningOf } from '../lib/meaning';
 import { hasGapSentence, echoScore, normaliseGap } from '../lib/text';
 import { newSrsCard, srsStep } from '../lib/srs';
 import { daysLeft, dailyQuota } from '../lib/plan';
 import { DAY, PLUS } from '../core/util';
 import { paint } from '../core/paint';
-import { save } from '../core/persist';
+import { S, save } from '../core/persist';
 import { ask } from '../services/llm';
 import { attachFix, chatReply, chatReview } from './chat';
 import { showChatStream } from '../ui/chat';
 import { CAPSR, SR } from '../platform/speech';
 import { haptic } from '../platform/haptics';
 import { dialog } from '../ui/modal';
-import { goalState, Goal, GoalItem, GoalScene, GoalChat, GoalPhrase } from '../apps/goal/state';
+import { goalState, sceneName, Goal, GoalItem, GoalScene, GoalChat, GoalPhrase } from '../apps/goal/state';
 
 // a card in the fill-in-the-blank queue needs real text around the gap, not just the gap
 // itself — a bare "___" has nothing to show, so a whole-phrase item (e.g. one pulled off
@@ -29,11 +32,7 @@ export async function makeGoal(desc: string, until: string): Promise<void> {
   g.err = '';
   paint();
   try {
-    const r = await ask(`Ученик готовится к событию и хочет разговорный английский к конкретной дате.
-Описание: ${desc}
-Придумай 6-10 разговорных сценариев, которые пригодятся именно для этого. Каждый — конкретная бытовая ситуация с ролью собеседника и короткой задачей.
-Формат ответа:
-{"title":"короткое название цели на русском, до 6 слов","scenes":[{"ru":"название сценария на русском, до 5 слов","en":"название на английском","role":"кто собеседник, по-русски","task":"что нужно сделать в диалоге, по-русски, до 12 слов"}]}`);
+    const r = await ask(T.ai.goal(desc));
     const scenes: GoalScene[] = (Array.isArray(r.scenes) ? r.scenes : [])
       .filter((s: { en?: string }) => s && s.en)
       .map((s: { ru?: string; en?: string; role?: string; task?: string }) => ({
@@ -43,7 +42,7 @@ export async function makeGoal(desc: string, until: string): Promise<void> {
         role: s.role || '',
         task: s.task || '',
       }));
-    if (!scenes.length) throw new Error('модель не предложила сценарии');
+    if (!scenes.length) throw new Error(T.err.noScenarios);
     g.cur = {
       title: r.title || desc.slice(0, 40),
       desc,
@@ -98,13 +97,9 @@ export function archiveGoal(): void {
 export async function fillScene(scene: GoalScene): Promise<void> {
   const g = goalState();
   if (!g.cur) return;
-  const r =
-    await ask(`Сценарий подготовки к событию: "${scene.en}" (${scene.ru}). Собеседник: ${scene.role}. Задача: ${scene.task}.
-Дай 8 отдельных слов и 6 разговорных фраз-шаблонов длиной 2-4 слова (не целое предложение!), которые реально пригодятся именно в этой ситуации. Слова и фразы должны быть теми, что говорит или слышит сам ученик.
-Для каждого — предложение-носитель на английском (6-14 слов), где это слово или короткий блок заменены на ___ (три подчёркивания). До и после ___ должен остаться настоящий текст предложения с обеих сторон (кроме случая, когда пропуск стоит в самом начале или в самом конце). Никогда не заменяй на ___ предложение целиком.
-Пример: {"kind":"phrase","en":"the bill","sentence":"Could I get ___, please?","ru":"Можно мне счёт, пожалуйста?","word_ru":"счёт"}
-Формат ответа:
-{"items":[{"kind":"word","en":"слово или фраза для пропуска (2-4 слова)","sentence":"текст с ___","ru":"перевод предложения","word_ru":"перевод слова или фразы","ipa":"транскрипция или пустая строка","tip":"заметка по-русски или пустая строка"}]}`);
+  const lang = LANG;
+  const clue = (s: string, en: string) => (lang === 'en' ? hideWord(s, en) : s);
+  const r = await ask(T.ai.goalCards(scene, cefr(S.level)));
   // the prompt asks for one list, but models split it into words and phrases or rename it
   const listed = (key: string, kind: string): Record<string, string>[] =>
     Array.isArray(r[key])
@@ -133,8 +128,8 @@ export async function fillScene(scene: GoalScene): Promise<void> {
       en,
       gap: en,
       sentence,
-      ru: c.ru || '',
-      word_ru: c.word_ru || '',
+      ru: clue(meaningOf(c), en),
+      word_ru: clue(wordMeaningOf(c), en),
       ipa: c.ipa || '',
       tip: c.tip || '',
     };
@@ -147,11 +142,14 @@ export async function fillScene(scene: GoalScene): Promise<void> {
     // say what came back, so a model that answers in the wrong shape is visible as such
     const first = items[0];
     const seen = first
-      ? ` (получено ${items.length}, например: «${String(first.sentence || first.en || '')
-          .replace(/[<>]/g, '')
-          .slice(0, 60)}»)`
-      : ` (в ответе нет списка карточек, пришло: «${JSON.stringify(r).replace(/[<>]/g, '').slice(0, 60)}»)`;
-    throw new Error('модель не вернула подходящих карточек для сценария «' + scene.ru + '»' + seen);
+      ? T.err.gotSome(
+          items.length,
+          String(first.sentence || first.en || '')
+            .replace(/[<>]/g, '')
+            .slice(0, 60),
+        )
+      : T.err.gotNone(JSON.stringify(r).replace(/[<>]/g, '').slice(0, 60));
+    throw new Error(T.err.noCards(sceneName(scene), seen));
   }
   scene.filled = true;
   save();
@@ -296,7 +294,7 @@ export async function talkTurn(text: string): Promise<void> {
   g.busy = true;
   paint();
   try {
-    const context = `Ролевой диалог для подготовки к событию. Ты играешь роль: ${scene.role}. Сценарий: ${scene.en} (${scene.ru}). Задача ученика: ${scene.task}.`;
+    const context = T.ai.goalContext(scene);
     goalStreamText = '';
     paint();
     const r = await chatReply(context, chat.turns, false, (t) => {
@@ -308,7 +306,7 @@ export async function talkTurn(text: string): Promise<void> {
     if (r.reply) chat.turns.push({ who: 'them', en: r.reply, ru: r.ru });
     if (r.done) {
       chat.done = true;
-      const sum = await chatReview(`Сценарий: ${scene.en}.`, chat.turns);
+      const sum = await chatReview(T.ai.goalReview(scene.en), chat.turns);
       chat.summary = sum.summary;
       chat.fixes = sum.fixes;
       chat.phrases = sum.phrases;
@@ -397,7 +395,7 @@ export function dictCheck(said: string): void {
   if (!g.dict.cur) return;
   const s = said.trim();
   if (!s) {
-    g.dict.err = 'Напиши, что услышал.';
+    g.dict.err = T.listen.writeIt;
     paint();
     return;
   }
@@ -435,7 +433,7 @@ export async function pronSay(): Promise<void> {
   if (g.pron.rec || !g.pron.cur) return;
   const P = CAPSR();
   if (!P && !SR) {
-    dialog({ title: 'голос', text: 'На этом телефоне распознавание речи не работает.' });
+    dialog({ title: T.voice.title, text: T.voice.noRecognition });
     return;
   }
   g.pron.err = '';
@@ -443,12 +441,12 @@ export async function pronSay(): Promise<void> {
     if (P) {
       const av = await P.available();
       if (!(av && (av.available || av.speechRecognition))) {
-        dialog({ title: 'голос', text: 'Не вышло включить распознавание речи.' });
+        dialog({ title: T.voice.title, text: T.voice.notStarted });
         return;
       }
       const perm = await P.requestPermissions();
       if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
-        dialog({ title: 'голос', text: 'Нужно разрешение на микрофон.' });
+        dialog({ title: T.voice.title, text: T.voice.needMic });
         return;
       }
       g.pron.rec = true;
@@ -512,7 +510,7 @@ export async function pronSay(): Promise<void> {
     };
     rec.onerror = () => {
       g.pron.rec = false;
-      g.pron.err = 'не расслышал';
+      g.pron.err = T.err.didntHear;
       paint(true);
     };
     rec.onend = () => {
@@ -524,7 +522,7 @@ export async function pronSay(): Promise<void> {
     rec.start();
   } catch (e) {
     g.pron.rec = false;
-    g.pron.err = (e as Error)?.message || 'ошибка';
+    g.pron.err = (e as Error)?.message || T.err.generic;
     paint(true);
   }
 }

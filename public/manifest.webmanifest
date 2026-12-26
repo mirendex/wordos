@@ -1,7 +1,7 @@
 {
   "name": "English",
   "short_name": "English",
-  "description": "Английский: слова, тексты, игры",
+  "description": "Learn English in a tiny pixel desktop: words, texts, talks and games",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

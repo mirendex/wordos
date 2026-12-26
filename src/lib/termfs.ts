@@ -1,3 +1,5 @@
+import { T } from '../i18n';
+
 export interface FsNode {
   d: string[];
   f: Record<string, string>;
@@ -47,11 +49,11 @@ export function resolve(cwd: string, arg: string): string {
 }
 
 export function buildQuest(j: QuestSource): Quest {
-  if (!j || !j.code || !/^\d{4}$/.test(String(j.code))) throw new Error('в ответе нет четырёхзначного кода');
+  if (!j || !j.code || !/^\d{4}$/.test(String(j.code))) throw new Error(T.err.questCode);
   const files = (Array.isArray(j.files) ? j.files : []).filter((f) => f && f.path && f.text);
-  if (files.length < 3) throw new Error('слишком мало файлов');
+  if (files.length < 3) throw new Error(T.err.questFiles);
   const lf = j.locked_file;
-  if (!lf || !lf.path || !lf.text) throw new Error('нет запертого файла');
+  if (!lf || !lf.path || !lf.text) throw new Error(T.err.questLock);
   const fs: Record<string, FsNode> = { '~': { d: [], f: {} } };
   function add(path: string, text: string, locked: boolean) {
     const parts = String(path).replace(/^~\/?/, '').split('/').filter(Boolean);
@@ -74,13 +76,13 @@ export function buildQuest(j: QuestSource): Quest {
     id: 'gen' + Date.now(),
     name: (j.name || 'node').replace(/[^a-z0-9-]/gi, '').toLowerCase() || 'node',
     lock: String(j.code),
-    title: j.title || 'чужая машина',
+    title: j.title || T.term.someMachine,
     intro: (Array.isArray(j.intro) && j.intro.length
       ? j.intro
-      : [(j.name || 'node') + ' shell', 'Печатай help.']
+      : [(j.name || 'node') + ' shell', T.term.typeHelp]
     ).slice(0, 3),
     fs,
-    hint: j.hint || 'Код это четыре цифры, они выводятся из текстов в файлах.',
-    done: 'Разобрано. Печатай next, чтобы взять следующую машину.',
+    hint: j.hint || T.term.anyHint,
+    done: T.term.anyDone,
   };
 }

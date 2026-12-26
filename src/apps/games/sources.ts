@@ -1,3 +1,4 @@
+import { cardsHere, sameLang, sentenceMeaning } from '../../domain/bank';
 import { BANK, S } from '../../core/persist';
 import { hasGapSentence } from '../../lib/text';
 import { freqInit, FREQ, RANK } from '../../domain/frequency';
@@ -28,13 +29,13 @@ export function gamePool(minLen: number, maxLen: number): string[] {
 
 export function pairsSource(): { en: string; ru: string }[] {
   const out: { en: string; ru: string }[] = [];
-  S.words.forEach((x: { en: string; ru: string }) => {
+  S.words.filter(sameLang).forEach((x: { en: string; ru: string }) => {
     const w = String(x.en || '').toLowerCase();
     if (x.en && x.ru && /^[a-z' -]+$/i.test(x.en) && x.en.split(' ').length <= 2 && inRange(w))
       out.push({ en: x.en, ru: x.ru });
   });
   Object.keys(BANK).forEach((w) => {
-    const c = (BANK[w] || [])[0];
+    const c = cardsHere(w)[0];
     if (c && c.word_ru && inRange(w) && !out.find((x) => String(x.en).toLowerCase() === w))
       out.push({ en: w, ru: c.word_ru });
   });
@@ -63,9 +64,9 @@ export function orderSource(): { en: string; ru: string }[] {
   };
   diarySentences().forEach((s) => push(s, ''));
   Object.keys(BANK).forEach((w) => {
-    (BANK[w] || []).forEach((c: { sentence?: string; ru?: string }) => {
+    (BANK[w] || []).forEach((c: { sentence?: string; ru?: string; lang?: string }) => {
       if (!hasGapSentence(c.sentence)) return;
-      push(String(c.sentence).replace('___', w), c.ru);
+      push(String(c.sentence).replace('___', w), sentenceMeaning(c));
     });
   });
   const l = S.listen && S.listen.pool;
@@ -88,9 +89,9 @@ export function fwSource(): { w: string; ru: string }[] {
     seen[w] = 1;
     out.push({ w, ru: t });
   };
-  S.words.forEach((x: { en: string; ru: string }) => add(x.en, x.ru));
+  S.words.filter(sameLang).forEach((x: { en: string; ru: string }) => add(x.en, x.ru));
   Object.keys(BANK).forEach((w) => {
-    const c = (BANK[w] || [])[0];
+    const c = cardsHere(w)[0];
     if (c) add(w, c.word_ru);
   });
   return out;

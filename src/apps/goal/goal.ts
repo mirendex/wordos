@@ -1,9 +1,10 @@
+import { T } from '../../i18n';
 import { esc } from '../../lib/scale';
 import { errHint } from '../../lib/json';
 import { maskPhrase } from '../../lib/text';
 import { daysLeft, goalProgress } from '../../lib/plan';
 import { DAY } from '../../core/util';
-import { GoalCard, GoalScene, goalState } from './state';
+import { GoalCard, GoalScene, goalState, sceneName } from './state';
 import { Win } from '../../ui/windows';
 import { talkView } from './talk';
 import { dealHtml } from '../../ui/deal';
@@ -14,18 +15,18 @@ function planView(): string {
   const g = goalState();
   if (g.busy)
     return `<div class="loadbox"><div class="pix"><i></i><i></i><i></i><i></i><i></i></div>
-    <b>составляю план</b><span>подбираю сценарии</span><div class="scan"></div></div>`;
+    <b>${T.goal.planning}</b><span>${T.goal.pickingScenes}</span><div class="scan"></div></div>`;
   if (!g.cur) {
-    return `<h3 class="h">Цель</h3>
-      <p class="sub">Опиши, к чему готовишься, и дату. Появятся сценарии, слова и фразы под них, и можно потренировать разговор.</p>
-      <textarea class="ta" id="gdesc" data-gdesc placeholder="К чему готовишься?">${esc(g.draft || '')}</textarea>
-      ${g.draft ? '<p class="sub">черновик сохранён — если выйдешь из приложения, текст никуда не денется</p>' : ''}
+    return `<h3 class="h">${T.goal.title}</h3>
+      <p class="sub">${T.goal.sub}</p>
+      <textarea class="ta" id="gdesc" data-gdesc placeholder="${T.goal.placeholder}">${esc(g.draft || '')}</textarea>
+      ${g.draft ? `<p class="sub">${T.common.draftSaved}</p>` : ''}
       <div class="rowb" style="margin-top:8px"><input type="date" class="answ" id="guntil" data-guntil value="${esc(g.draftUntil || '')}" min="${DAY()}"></div>
-      <div class="rowb" style="margin-top:8px"><button class="btn p" data-gmake="1">Составить план</button></div>
+      <div class="rowb" style="margin-top:8px"><button class="btn p" data-gmake="1">${T.goal.make}</button></div>
       ${g.err ? `<div class="note"><div class="l">${esc(g.err)}</div>${errHint(g.err) ? `<div class="l" style="color:var(--grey)">${esc(errHint(g.err))}</div>` : ''}</div>` : ''}
       ${
         g.archive.length
-          ? `<h3 class="h" style="margin-top:18px">Прошлые цели</h3>
+          ? `<h3 class="h" style="margin-top:18px">${T.goal.past}</h3>
         <div>${g.archive
           .slice()
           .reverse()
@@ -42,61 +43,58 @@ function planView(): string {
   const pct = prog.total ? Math.round((prog.learned / prog.total) * 100) : 0;
   return `<h3 class="h">${esc(g.cur.title)}</h3>
     <div class="tiles">
-      <div class="tile acc"><b>${left >= 0 ? left : 0}</b><span>${left >= 0 ? 'дней осталось' : 'дата прошла'}</span></div>
-      <div class="tile"><b>${pct}%</b><span>готово</span></div>
+      <div class="tile acc"><b>${left >= 0 ? left : 0}</b><span>${left >= 0 ? T.goal.daysLeft : T.goal.datePassed}</span></div>
+      <div class="tile"><b>${pct}%</b><span>${T.goal.ready}</span></div>
     </div>
     <div class="pslider" data-slider style="pointer-events:none">
       <div class="ptrack">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(() => `<i></i>`).join('')}</div>
       <div class="pfill" style="width:${pct}%"></div>
     </div>
-    <h3 class="h" style="margin-top:18px">Сценарии</h3>
+    <h3 class="h" style="margin-top:18px">${T.goal.scenes}</h3>
     <div style="margin-top:8px">${g.cur.scenes
       .map((s: GoalScene) => {
         const ids = Object.keys(g.cur.items).filter((id) => g.cur.items[id].scene === s.id);
         const sp = goalProgress(Object.fromEntries(ids.map((id) => [id, g.cur.items[id]])), g.cur.srs);
         const talks = g.cur.talks[s.id] || 0;
         return `<div class="wrow">
-        <b>${esc(s.ru)}</b>
-        <div class="acts"><button class="btn sm" data-gtalk="${s.id}">диалог${talks ? ' · ' + talks : ''}</button>
-        <button class="btn sm r" data-gscenedel="${s.id}">убрать</button></div>
-        <span>${s.filled ? sp.learned + '/' + sp.total + ' слов' : fillingGoal() ? 'пишу карточки…' : 'ещё не заполнено'}</span></div>`;
+        <b>${esc(sceneName(s))}</b>
+        <div class="acts"><button class="btn sm" data-gtalk="${s.id}">${T.goal.dialogue}${talks ? ' · ' + talks : ''}</button>
+        <button class="btn sm r" data-gscenedel="${s.id}">${T.goal.remove}</button></div>
+        <span>${s.filled ? T.goal.learned(sp.learned, sp.total) : fillingGoal() ? T.goal.writing : T.goal.notFilled}</span></div>`;
       })
       .join('')}</div>
-    <div class="rowb" style="margin-top:12px"><button class="btn p" data-glearn="1">Учить</button>
-      <button class="btn sm r" data-garchive="1">В архив</button></div>`;
+    <div class="rowb" style="margin-top:12px"><button class="btn p" data-glearn="1">${T.goal.learn}</button>
+      <button class="btn sm r" data-garchive="1">${T.goal.archive}</button></div>`;
 }
 
 function cardsView(w: Win): string {
   const g = goalState();
   if (w.data.busy || g.busy) {
     const left = g.cur ? g.cur.scenes.filter((s: GoalScene) => !s.filled) : [];
-    return dealHtml(
-      'тасую колоду',
-      left.length ? 'слова и фразы для «' + left[0].ru + '»' : 'модель придумывает примеры',
-    );
+    return dealHtml(T.common.dealing, left.length ? T.goal.wordsFor(sceneName(left[0])) : T.goal.thinking);
   }
-  if (!g.cur) return `<p class="sub">Сначала составь план на вкладке «План».</p>`;
+  if (!g.cur) return `<p class="sub">${T.goal.planFirst}</p>`;
   const c = g.queue[g.i];
   if (!c) {
     if (g.err) {
       const hint = errHint(g.err);
-      return `<h3 class="h">Не собралось</h3>
+      return `<h3 class="h">${T.common.noPack}</h3>
       <p class="sub">${esc(g.err)}</p>
       ${hint ? `<p class="sub" style="margin-top:8px">${esc(hint)}</p>` : ''}
-      <div class="rowb"><button class="btn p" data-glearn="1">Повторить</button></div>`;
+      <div class="rowb"><button class="btn p" data-glearn="1">${T.vocab.retry}</button></div>`;
     }
     const next = Object.values(g.cur.srs as Record<string, GoalCard>)
       .filter((s) => !s.skip)
       .map((s) => s.due)
       .sort()[0];
     const note = !Object.keys(g.cur.items).length
-      ? 'Пока нет ни одной карточки — нажми «Ещё», модель соберёт их под сценарии.'
+      ? T.goal.noCards
       : next && next > DAY()
-        ? `На сегодня всё пройдено. Следующее повторение — ${next}.`
-        : 'Слова и фразы под твои сценарии, с повторами по расписанию.';
-    return `<h3 class="h">${g.queue.length ? 'Пачка пройдена' : 'Карточки цели'}</h3>
+        ? T.goal.doneToday(next)
+        : T.goal.cardsSub;
+    return `<h3 class="h">${g.queue.length ? T.common.packDone : T.goal.cardsTitle}</h3>
       <p class="sub">${esc(note)}</p>
-      <div class="rowb"><button class="btn p" data-glearn="1">Ещё</button></div>`;
+      <div class="rowb"><button class="btn p" data-glearn="1">${T.goal.more}</button></div>`;
   }
   const parts = String(c.sentence || '').split('___');
   const s2 = g.cur.srs[c.id];
@@ -105,8 +103,8 @@ function cardsView(w: Win): string {
   <div class="cardhead">
     <div class="cprog"><i style="width:${prog}%"></i></div>
     <div class="crow">
-      <span class="ctag ${c.rev ? 'rev' : 'new'}">${c.rev ? 'повтор ' + (s2 ? s2.reps : 1) : 'новое'}</span>
-      <span class="ctag">${c.kind === 'phrase' ? 'фраза' : 'слово'}</span>
+      <span class="ctag ${c.rev ? 'rev' : 'new'}">${c.rev ? T.common.review(s2 ? s2.reps : 1) : T.common.isNew}</span>
+      <span class="ctag">${c.kind === 'phrase' ? T.goal.phrase : T.goal.word}</span>
       <span class="cnum">${g.i + 1}/${g.queue.length}</span>
     </div>
   </div>
@@ -123,31 +121,31 @@ function cardsView(w: Win): string {
       ? `
     <div class="answer ${g.res === 'no' ? 'bad' : 'good'}">
       <div class="aword">${esc(c.gap)}${c.ipa ? ` <span class="ipa">[${esc(c.ipa)}]</span>` : ''}
-        <button class="btn sm" data-speak="${esc(c.gap)}">звук</button></div>
+        <button class="btn sm" data-speak="${esc(c.gap)}">${T.common.sound}</button></div>
       <div class="aru">${esc(c.word_ru || '')}</div>
-      <div class="averdict">${g.res === 'ok' ? 'верно' : g.res === 'typo' ? 'почти, только опечатка' : 'правильный ответ'}</div>
+      <div class="averdict">${g.res === 'ok' ? T.common.right : g.res === 'typo' ? T.common.typo : T.common.rightAnswer}</div>
     </div>
-    ${c.tip ? `<div class="grammar"><div><span>заметка</span>${esc(c.tip)}</div></div>` : ''}
+    ${c.tip ? `<div class="grammar"><div><span>${T.common.note}</span>${esc(c.tip)}</div></div>` : ''}
     <div class="actions">
-      <button class="btn p big" data-gnext="1">Дальше</button>
-      <button class="btn" data-speak="${esc(String(c.sentence || '').replace('___', c.gap))}">звук</button>
+      <button class="btn p big" data-gnext="1">${T.common.next}</button>
+      <button class="btn" data-speak="${esc(String(c.sentence || '').replace('___', c.gap))}">${T.common.sound}</button>
     </div>`
       : `<div class="actions">
-      <button class="btn p big" data-gcheck="1">Проверить</button>
-      <button class="btn" data-ghint="1">Буква</button>
+      <button class="btn p big" data-gcheck="1">${T.common.check}</button>
+      <button class="btn" data-ghint="1">${T.common.letter}</button>
     </div>
-    <div class="minor"><button class="btn sm" data-gskip="1">Не знаю</button></div>`
+    <div class="minor"><button class="btn sm" data-gskip="1">${T.common.dontKnow}</button></div>`
   }`;
 }
 
 export function goalView(w: Win): string {
   const g = goalState();
   const tabs = `<div class="rowb" style="margin:0 0 10px">
-    <button class="btn sm ${g.tab === 'plan' ? 'p' : ''}" data-gtab2="plan">План</button>
-    <button class="btn sm ${g.tab === 'cards' ? 'p' : ''}" data-gtab2="cards">Карточки</button>
-    <button class="btn sm ${g.tab === 'talk' ? 'p' : ''}" data-gtab2="talk">Диалог</button>
-    <button class="btn sm ${g.tab === 'dict' ? 'p' : ''}" data-gtab2="dict">Слух</button>
-    <button class="btn sm ${g.tab === 'pron' ? 'p' : ''}" data-gtab2="pron">Произношение</button></div>`;
+    <button class="btn sm ${g.tab === 'plan' ? 'p' : ''}" data-gtab2="plan">${T.goal.tabs.plan}</button>
+    <button class="btn sm ${g.tab === 'cards' ? 'p' : ''}" data-gtab2="cards">${T.goal.tabs.cards}</button>
+    <button class="btn sm ${g.tab === 'talk' ? 'p' : ''}" data-gtab2="talk">${T.goal.tabs.talk}</button>
+    <button class="btn sm ${g.tab === 'dict' ? 'p' : ''}" data-gtab2="dict">${T.goal.tabs.dict}</button>
+    <button class="btn sm ${g.tab === 'pron' ? 'p' : ''}" data-gtab2="pron">${T.goal.tabs.pron}</button></div>`;
   if (g.tab === 'cards') return tabs + cardsView(w);
   if (g.tab === 'talk') return tabs + talkView();
   if (g.tab === 'dict') return tabs + dictView();

@@ -8,6 +8,9 @@ const PORT = 4320;
 const URL = `http://localhost:${PORT}`;
 const OUT = 'docs/screenshots';
 
+// an ordinary day outside the New Year season, so the pictures look the same whenever they are taken
+const NOW = new Date('2026-10-14T10:24:00');
+
 function waitForServer(url, timeoutMs = 20000) {
   const start = Date.now();
   return new Promise((resolve, reject) => {
@@ -26,20 +29,95 @@ function waitForServer(url, timeoutMs = 20000) {
   });
 }
 
+function day(n) {
+  const d = new Date(NOW);
+  d.setDate(d.getDate() + n);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
+}
+
+// cards as a model writes them: the sentence, its meaning, the word's meaning, transcription, forms, tip
+const CARDS = {
+  approach: [
+    "Let's try a different ___ to this problem.",
+    'We should do it another way',
+    'a way of doing something',
+    'əˈproʊtʃ',
+    'approaches, approached',
+    'an approach to something',
+  ],
+  secret: [
+    'Can you keep a ___?',
+    'Will you tell nobody about it?',
+    'something only a few people know',
+    'ˈsiːkrət',
+    'secrets, secretly',
+    'keep a secret = tell nobody',
+  ],
+  cash: [
+    'The taxi driver only takes ___.',
+    'You cannot pay him with a card',
+    'paper money and coins',
+    'kæʃ',
+    '',
+    'pay in cash',
+  ],
+  effort: [
+    'Learning a language takes time and ___.',
+    'It is slow and you have to work at it',
+    'hard work',
+    'ˈefərt',
+    'efforts',
+    'make an effort',
+  ],
+};
+
+// today's talk, halfway through
+const TALK = {
+  id: 'readme',
+  day: day(0),
+  format: 'scene',
+  title: 'The wrong lunch',
+  role: 'a waiter, first day at work',
+  task: 'get the lunch you ordered',
+  name: 'Leo',
+  traits: '',
+  extra: '',
+  secret: '',
+  targets: ['cash', 'secret', 'effort'],
+  used: { cash: 1 },
+  turns: [
+    {
+      who: 'them',
+      en: 'Here you go, one fish soup! Wait, why are you looking at me like that?',
+      ru: 'This is your soup. Is something wrong?',
+    },
+    { who: 'me', en: 'Sorry, I think this is not my order. I asked for a sandwich.' },
+    {
+      who: 'them',
+      en: 'Oh no. It is my first day and I mixed up the tables. Can you wait ten minutes?',
+      ru: 'I made a mistake. Do you have ten minutes?',
+    },
+    { who: 'me', en: 'No problem. Can I pay in cash?' },
+    {
+      who: 'them',
+      en: 'Of course! And the bread is on me. Do I have to tell my boss about this?',
+      ru: 'You can, and the bread is free. Should my boss know?',
+    },
+  ],
+};
+
 // a learner a few weeks in: past the intro, ~1200 words known and a few dozen in review, so the
 // windows show something other than empty states
 function demoState() {
   const words = readFileSync('src/data/freq.txt', 'utf8')
     .split('|')
     .map((s) => s.split(' ')[0]);
-  const day = (n) => {
-    const d = new Date();
-    d.setDate(d.getDate() + n);
-    return d.toISOString().slice(0, 10);
-  };
   const srs = {};
   words.slice(1200, 1260).forEach((w, i) => {
-    srs[w] = { b: i % 6, due: day((i % 5) - 1), reps: 1 + (i % 6), lapses: i % 3 ? 0 : 1, first: day(-20) };
+    srs[w] = { b: i % 6, due: day((i % 5) + 1), reps: 1 + (i % 6), lapses: i % 3 ? 0 : 1, first: day(-20) };
+  });
+  Object.keys(CARDS).forEach((w) => {
+    srs[w] = { b: 2, due: day(0), reps: 3, lapses: 0, first: day(-9) };
   });
   return {
     v: 2,
@@ -49,7 +127,7 @@ function demoState() {
     notes: [],
     read: {},
     mt: {},
-    cfg: { key: '', model: 'openai/gpt-4o-mini', haptic: true },
+    cfg: { key: 'demo', model: 'openai/gpt-4o-mini', haptic: true, lang: 'en' },
     vocab: {
       base: 1200,
       n: 1260,
@@ -62,18 +140,47 @@ function demoState() {
       i: 0,
       tab: 'chart',
     },
+    talk: { cur: TALK, plan: { day: day(0), format: 'scene' }, played: [], done: 6 },
+    five: {
+      word: 'could',
+      rows: [],
+      cur: '',
+      done: 0,
+      streak: 2,
+      best: 5,
+      played: 11,
+      won: 9,
+      msg: '',
+      ru: '',
+    },
   };
 }
 
-async function openPage(browser, viewport, wins = null) {
+function demoBank() {
+  return Object.fromEntries(
+    Object.entries(CARDS).map(([w, [sentence, ru, word_ru, ipa, forms, tip]]) => [
+      w,
+      [{ sentence, ru, word_ru, ipa, forms, tip, lang: 'en' }],
+    ]),
+  );
+}
+
+// an empty window list restores as no windows at all: just the desktop
+async function openPage(browser, viewport, wins = []) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 2 });
+  await page.clock.setFixedTime(NOW);
+  // everything the pictures show is prepared above: no model, no dictionary, no release check
+  await page.route(/openrouter\.ai|dictionaryapi\.dev|mymemory|api\.github\.com/, (r) => r.abort());
   await page.addInitScript(
-    ([state, wins]) => {
+    (data) => {
       if (localStorage.getItem('os:state')) return;
-      localStorage.setItem('os:state', state);
-      if (wins) localStorage.setItem('os:wins', wins);
+      Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
     },
-    [JSON.stringify(demoState()), wins && JSON.stringify(wins)],
+    {
+      'os:state': JSON.stringify(demoState()),
+      'os:bank': JSON.stringify(demoBank()),
+      'os:wins': JSON.stringify(wins),
+    },
   );
   await page.goto(URL, { waitUntil: 'networkidle' });
   await page.waitForSelector('#icons .ic', { timeout: 10000 });
@@ -81,16 +188,27 @@ async function openPage(browser, viewport, wins = null) {
   await page
     .waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 10000 })
     .catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
+  // the first start of a day opens TODAY on top of the windows
+  await page.click('.win[data-k="today:"] [data-close]', { force: true });
   await page.waitForTimeout(600);
   return page;
 }
 
-async function open(page, app, { only = false } = {}) {
-  if (only) {
-    for (const close of await page.$$('#wins [data-close]')) await close.click({ force: true });
-    await page.waitForTimeout(300);
-  }
+async function open(page, app) {
   await page.click(`#icons [data-app="${app}"]`, { force: true });
+  await page.waitForTimeout(400);
+}
+
+// a card answered right, with the word's meaning, transcription and forms under it
+async function answer(page) {
+  await page.click('[data-vtab="learn"]', { force: true });
+  await page.click('[data-more]', { force: true });
+  await page.waitForSelector('[data-vcheck]');
+  const shown = await page.textContent('#wins .win:last-child .body');
+  const word = Object.keys(CARDS).find((w) => shown.includes(CARDS[w][1]));
+  await page.fill('#wins .win:last-child .body input', word);
+  await page.click('[data-vcheck]', { force: true });
   await page.waitForTimeout(400);
 }
 
@@ -133,15 +251,13 @@ async function main() {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 
     const phone = { width: 390, height: 844 };
-    // an empty window list restores as no windows at all: just the desktop
-    const desk = await openPage(browser, phone, []);
-    await shot(desk, 'phone-desktop');
-    await desk.close();
-
     for (const [name, setup] of [
-      ['phone-words', async () => {}],
-      ['phone-games', (p) => open(p, 'games', { only: true }).then(() => guess(p))],
-      ['phone-terminal', (p) => open(p, 'term', { only: true }).then(() => explore(p))],
+      ['phone-desktop', async () => {}],
+      ['phone-today', (p) => open(p, 'today')],
+      ['phone-words', (p) => open(p, 'vocab').then(() => answer(p))],
+      ['phone-talk', (p) => open(p, 'talk')],
+      ['phone-games', (p) => open(p, 'games').then(() => guess(p))],
+      ['phone-terminal', (p) => open(p, 'term').then(() => explore(p))],
     ]) {
       const page = await openPage(browser, phone);
       await setup(page);

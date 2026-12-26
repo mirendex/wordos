@@ -1,4 +1,7 @@
-import { esc } from '../../lib/scale';
+import { T } from '../../i18n';
+import { meaningOf } from '../../lib/meaning';
+import { saveWord } from '../../domain/bank';
+import { cefr, esc } from '../../lib/scale';
 import { paint } from '../../core/paint';
 import { S, save } from '../../core/persist';
 import { ask } from '../../services/llm';
@@ -45,13 +48,13 @@ export function hangGuess(c: string): void {
   const all = g.word.split('').every((ch: string) => g.used.indexOf(ch) >= 0);
   if (all) {
     g.won++;
-    g.msg = 'Слово целиком: ' + g.word.toUpperCase();
-    if (!S.words.find((x: { en: string }) => x.en === g.word)) S.words.push({ en: g.word, ru: '' });
+    g.msg = T.games.hang.won(g.word.toUpperCase());
+    saveWord(g.word, '');
     setTimeout(recalcLevel, 0);
   } else if (g.left <= 0) {
     haptic('no');
     g.lost++;
-    g.msg = 'Не хватило попыток. Слово: ' + g.word.toUpperCase();
+    g.msg = T.games.hang.lost(g.word.toUpperCase());
   }
   save();
   paint();
@@ -75,25 +78,25 @@ export function hangView(): string {
     .map((c: string) => (g.used.indexOf(c) >= 0 ? c.toUpperCase() : '_'))
     .join(' ');
   const art = GALLOWS[Math.max(0, Math.min(6, 7 - g.left))];
-  return `<div class="rowsplit"><h3 class="h">Виселица</h3>
+  return `<div class="rowsplit"><h3 class="h">${T.games.hang.title}</h3>
       <span class="sub">${g.won} · ${g.lost}</span></div>
     ${
       g.noSrc
-        ? `<p class="sub">Пока нет слов с переводом, загадано слово из твоего диапазона.</p>`
-        : `<div class="hask"><span>переведи и собери по буквам</span><b>${esc(g.ru || '')}</b></div>`
+        ? `<p class="sub">${T.games.hang.noSource}</p>`
+        : `<div class="hask"><span>${T.games.hang.ask}</span><b>${esc(g.ru || '')}</b></div>`
     }
     <div class="hrow">
       <pre class="gallows">${esc(art)}</pre>
       <div class="hinfo"><div class="hlives">${'<i></i>'.repeat(Math.max(0, g.left))}${'<i class="off"></i>'.repeat(7 - Math.max(0, g.left))}</div>
-        <span class="sub">осталось ошибок: ${Math.max(0, g.left)}</span></div>
+        <span class="sub">${T.games.hang.left}${Math.max(0, g.left)}</span></div>
     </div>
     <div class="hword">${esc(shown)}</div>
     ${
       g.msg
         ? `<div class="note"><div class="l">${esc(g.msg)}${g.ru ? '<p>' + esc(g.ru) + '</p>' : ''}</div>
-      <div class="rowb"><button class="btn sm" data-speak="${esc(g.word)}">звук</button>
-        ${g.ru ? '' : '<button class="btn sm" data-hru="1">перевод</button>'}
-        <button class="btn p sm" data-hnew="1">новое слово</button></div></div>`
+      <div class="rowb"><button class="btn sm" data-speak="${esc(g.word)}">${T.common.sound}</button>
+        ${g.ru ? '' : `<button class="btn sm" data-hru="1">${T.games.hang.meaning}</button>`}
+        <button class="btn p sm" data-hnew="1">${T.games.newWord}</button></div></div>`
         : `<div class="kb">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
             .map(
               (row) => `<div class="krow">
@@ -116,12 +119,10 @@ export async function hangRu(): Promise<void> {
   g.ru = '...';
   paint();
   try {
-    const r = await ask(`Слово "${g.word}".
-Формат ответа:
-{"ru":"перевод одним-двумя словами"}`);
-    g.ru = r.ru || '';
+    const r = await ask(T.ai.word(g.word, cefr(S.level)));
+    g.ru = meaningOf(r);
   } catch {
-    g.ru = 'перевод не пришёл';
+    g.ru = T.games.noMeaning;
   }
   save();
   paint();

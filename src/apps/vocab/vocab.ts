@@ -1,7 +1,10 @@
+import { T } from '../../i18n';
+import { wordMeaning } from '../../domain/bank';
+import { cachedMeaning } from '../../services/translate';
 import { esc, cefr, nToPct, SCALE_MARKS, markText } from '../../lib/scale';
 import { norm } from '../../lib/text';
 import { DAY, PLUS } from '../../core/util';
-import { BANK, S } from '../../core/persist';
+import { S } from '../../core/persist';
 import { cover, freqInit, FREQ, RANK } from '../../domain/frequency';
 import {
   coursePos,
@@ -25,10 +28,10 @@ export function vocabView(w: Win): string {
   const v = vocabState();
   const due = dueWords().length;
   const tabs = `<div class="rowb" style="margin:0 0 10px">
-    <button class="btn sm ${v.tab === 'chart' ? 'p' : ''}" data-vtab="chart">Диаграмма</button>
-    <button class="btn sm ${v.tab === 'learn' ? 'p' : ''}" data-vtab="learn">Учить${due ? ' (' + due + ')' : ''}</button>
-    <button class="btn sm ${v.tab === 'stats' ? 'p' : ''}" data-vtab="stats">Статистика</button>
-    <button class="btn sm ${v.tab === 'find' ? 'p' : ''}" data-vtab="find">Поиск</button></div>`;
+    <button class="btn sm ${v.tab === 'chart' ? 'p' : ''}" data-vtab="chart">${T.vocab.chart}</button>
+    <button class="btn sm ${v.tab === 'learn' ? 'p' : ''}" data-vtab="learn">${T.vocab.learn}${due ? ' (' + due + ')' : ''}</button>
+    <button class="btn sm ${v.tab === 'stats' ? 'p' : ''}" data-vtab="stats">${T.vocab.stats}</button>
+    <button class="btn sm ${v.tab === 'find' ? 'p' : ''}" data-vtab="find">${T.vocab.find}</button></div>`;
   if (v.tab === 'learn') return tabs + learnView(w);
   if (v.tab === 'stats') return tabs + statsView();
   if (v.tab === 'find') return tabs + findView();
@@ -42,10 +45,10 @@ export function vocabView(w: Win): string {
     tabs +
     `
     <div class="tiles">
-      <div class="tile acc"><b>${me}</b><span>слов в запасе</span></div>
-      <div class="tile"><b>${cover(me).toFixed(0)}%</b><span>текста понятно</span></div>
-      <div class="tile"><b>${dueCount()}</b><span>к повторению</span></div>
-      <div class="tile"><b>${cefr(S.level)}</b><span>уровень</span></div>
+      <div class="tile acc"><b>${me}</b><span>${T.vocab.stock}</span></div>
+      <div class="tile"><b>${cover(me).toFixed(0)}%</b><span>${T.vocab.readable}</span></div>
+      <div class="tile"><b>${dueCount()}</b><span>${T.vocab.due}</span></div>
+      <div class="tile"><b>${cefr(S.level)}</b><span>${T.vocab.level}</span></div>
     </div>
     <div class="chart">${chartSvg(n)}</div>
     <div class="pslider" data-slider>
@@ -54,25 +57,25 @@ export function vocabView(w: Win): string {
       <div class="pknob" style="left:${(nToPct(n) * 100).toFixed(1)}%"></div>
     </div>
     <div class="pscale">${SCALE_MARKS.map((x) => `<i style="left:${(nToPct(x) * 100).toFixed(1)}%">${markText(x)}</i>`).join('')}</div>
-    <div class="cov" id="covtxt"><b>${n}</b> слов закрывают <b>${pct.toFixed(1)}%</b> любого текста</div>
-    <p class="demolabel">так это выглядит в тексте</p>
+    <div class="cov" id="covtxt">${T.scale.cover(n, pct.toFixed(1))}</div>
+    <p class="demolabel">${T.vocab.demo}</p>
     <div class="demo" id="demotxt">${demoHtml(n)}</div>
-    <div class="rowb"><button class="btn sm" data-setbase="1">Знаю первые ${n}</button>
-      ${me ? '<button class="btn sm" data-tome="1">К моей точке</button>' : ''}
-      <button class="btn p sm" data-learn="1">Учить</button>
-      ${coursePos() > myWords() + 200 ? `<button class="btn sm r" data-fixpos="1">Вернуть курс к запасу</button>` : ''}</div>
+    <div class="rowb"><button class="btn sm" data-setbase="1">${T.scale.knowFirst(n)}</button>
+      ${me ? `<button class="btn sm" data-tome="1">${T.vocab.toMyPoint}</button>` : ''}
+      <button class="btn p sm" data-learn="1">${T.vocab.learn}</button>
+      ${coursePos() > myWords() + 200 ? `<button class="btn sm r" data-fixpos="1">${T.vocab.fixPos}</button>` : ''}</div>
 
-    <h3 class="h" style="margin-top:20px">Следующие слова${next.length ? ' · с #' + next[0].r : ''}</h3>
+    <h3 class="h" style="margin-top:20px">${T.vocab.nextWords(next.length ? next[0].r : 0)}</h3>
     <div style="margin-top:8px">${next
       .map(
         (x) => `<div class="wrow">
       <b>${esc(x.w)}</b>
-      <div class="acts"><button class="btn sm" data-speak="${esc(x.w)}">звук</button>
-      <button class="btn sm" data-know="${esc(x.w)}">знаю</button></div>
-      <span>#${x.r} · ${(x.f / 1e4).toFixed(3)}% всех слов языка</span></div>`,
+      <div class="acts"><button class="btn sm" data-speak="${esc(x.w)}">${T.common.sound}</button>
+      <button class="btn sm" data-know="${esc(x.w)}">${T.vocab.know}</button></div>
+      <span>#${x.r} · ${(x.f / 1e4).toFixed(3)}${T.vocab.ofAllWords}</span></div>`,
       )
       .join('')}</div>
-    <p class="sub" style="margin-top:12px">Отмечено знакомыми: ${marked} · карточек наготове: ${bank.fresh} новых, ${bank.review} для повторений${isBankPersisted() ? '' : ' (не сохраняется)'}</p>`
+    <p class="sub" style="margin-top:12px">${T.vocab.footer(marked, bank.fresh, bank.review, isBankPersisted())}</p>`
   );
 }
 
@@ -89,31 +92,30 @@ function statsView(): string {
   const max = Math.max(4, ...days.map((x) => x.n));
   const fc = forecast();
   const maxf = Math.max(4, ...fc.map((x) => x.n));
-  const names = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-  return `<h3 class="h">Как идёт</h3>
+  return `<h3 class="h">${T.vocab.howItGoes}</h3>
     <div class="tiles">
-      <div class="tile"><b>${prog}</b><span>в работе</span></div>
-      <div class="tile acc"><b>${learned}</b><span>выучено</span></div>
-      <div class="tile"><b>${dueWords().length}</b><span>сегодня</span></div>
-      <div class="tile"><b>${Object.keys(v.srs).filter((w) => v.srs[w].skip).length}</b><span>знакомых</span></div>
+      <div class="tile"><b>${prog}</b><span>${T.vocab.learning}</span></div>
+      <div class="tile acc"><b>${learned}</b><span>${T.vocab.learned}</span></div>
+      <div class="tile"><b>${dueWords().length}</b><span>${T.common.today}</span></div>
+      <div class="tile"><b>${Object.keys(v.srs).filter((w) => v.srs[w].skip).length}</b><span>${T.vocab.familiar}</span></div>
     </div>
-    <h3 class="h" style="margin-top:16px">Две недели</h3>
+    <h3 class="h" style="margin-top:16px">${T.vocab.twoWeeks}</h3>
     <div class="bars">${days.map((x) => `<div class="bar ${x.n ? '' : 'z'}" style="height:${x.n ? Math.max(8, Math.round((x.n / max) * 50)) : 3}px" title="${x.d}: ${x.n}"></div>`).join('')}</div>
     <div class="barlab">${days.map((x, i) => `<span>${i === 0 || i === 7 || i === 13 ? new Date(x.d + 'T12:00').getDate() : ''}</span>`).join('')}</div>
-    <p class="sub">карточек в день</p>
-    <h3 class="h" style="margin-top:16px">Что придёт на неделе</h3>
+    <p class="sub">${T.vocab.perDay}</p>
+    <h3 class="h" style="margin-top:16px">${T.vocab.weekAhead}</h3>
     <div class="bars">${fc.map((x) => `<div class="bar ${x.n ? 'f' : 'z'}" style="height:${x.n ? Math.max(8, Math.round((x.n / maxf) * 50)) : 3}px" title="${x.d}: ${x.n}"></div>`).join('')}</div>
-    <div class="barlab">${fc.map((x, i) => `<span>${i ? names[new Date(x.d + 'T12:00').getDay()] : 'сег'}</span>`).join('')}</div>
-    <p class="sub">вернётся по расписанию</p>
-    <p class="sub" style="margin-top:10px">лестница повторов: 1, 3, 7, 16, 35, 75, 150 дней</p>
+    <div class="barlab">${fc.map((x, i) => `<span>${i ? T.days[new Date(x.d + 'T12:00').getDay()] : T.vocab.todayShort}</span>`).join('')}</div>
+    <p class="sub">${T.vocab.onSchedule}</p>
+    <p class="sub" style="margin-top:10px">${T.vocab.ladder}</p>
     ${
       prog
-        ? `<h3 class="h" style="margin-top:16px">В работе сейчас</h3>
+        ? `<h3 class="h" style="margin-top:16px">${T.vocab.learningNow}</h3>
       <div>${inProgress()
         .slice(0, 14)
         .map(
           (w) =>
-            `<div class="wrow"><b>${esc(w)}</b>\n        <span>ступень ${v.srs[w].b + 1}/7 · ${v.srs[w].due <= DAY() ? 'сегодня' : v.srs[w].due}</span></div>`,
+            `<div class="wrow"><b>${esc(w)}</b>\n        <span>${T.vocab.step(v.srs[w].b + 1)} · ${v.srs[w].due <= DAY() ? T.common.today : v.srs[w].due}</span></div>`,
         )
         .join('')}</div>`
         : ''
@@ -143,30 +145,30 @@ export function findView(): string {
     .reverse()
     .map((x: { en: string }) => String(x.en).toLowerCase())
     .filter((x: string) => RANK![x]);
-  return `<p class="sub">место по частоте и что с ним у тебя</p>
-    <input class="answ" id="vq" value="${esc(v.q || '')}" placeholder="английское слово" autocomplete="off" spellcheck="false" autocapitalize="off" data-vsearch>
+  return `<p class="sub">${T.vocab.findSub}</p>
+    <input class="answ" id="vq" value="${esc(v.q || '')}" placeholder="${T.vocab.findPlaceholder}" autocomplete="off" spellcheck="false" autocapitalize="off" data-vsearch>
     ${
       !q
         ? `<div style="margin-top:12px">
-      <p class="sub">${recent.length ? 'Из твоего блокнота:' : 'Например:'}</p>
+      <p class="sub">${recent.length ? T.vocab.fromNotes : T.vocab.forExample}</p>
       <div class="chips">${(recent.length ? recent : ['time', 'people', 'work', 'money', 'change', 'hard', 'question', 'morning']).map((x: string) => `<button class="chip" data-vpick="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     </div>`
         : ''
     }
-    ${q && !list.length ? '<p class="sub" style="margin-top:10px">В словаре (10 000 самых частых слов) такого нет, значит слово редкое и его можно не трогать.</p>' : ''}
+    ${q && !list.length ? `<p class="sub" style="margin-top:10px">${T.vocab.notInDict}</p>` : ''}
     <div style="margin-top:10px">${list
       .map((x) => {
-        const ru = (BANK[x.w] && BANK[x.w][0] && BANK[x.w][0].word_ru) || S.mt[x.w] || '';
+        const ru = wordMeaning(x.w);
         const tr = ru
           ? `<b class="wru">${esc(ru)}</b>`
-          : S.mt[x.w] === ''
+          : cachedMeaning(x.w) === ''
             ? ''
-            : `<button class="btn sm" data-vtranslate="${esc(x.w)}">перевести</button>`;
+            : `<button class="btn sm" data-vtranslate="${esc(x.w)}">${T.vocab.meaning}</button>`;
         return `<div class="wrow">
       <b>${esc(x.w)}</b> ${tr}
-      <div class="acts"><button class="btn sm" data-speak="${esc(x.w)}">звук</button>
-        ${v.srs[x.w] ? '' : `<button class="btn sm" data-know="${esc(x.w)}">знаю</button>`}
-        ${v.srs[x.w] ? '' : `<button class="btn sm" data-jump="${esc(x.w)}">учить</button>`}</div>
+      <div class="acts"><button class="btn sm" data-speak="${esc(x.w)}">${T.common.sound}</button>
+        ${v.srs[x.w] ? '' : `<button class="btn sm" data-know="${esc(x.w)}">${T.vocab.know}</button>`}
+        ${v.srs[x.w] ? '' : `<button class="btn sm" data-jump="${esc(x.w)}">${T.vocab.study}</button>`}</div>
       <span>#${x.r} · ${(x.f / 1e4).toFixed(3)}% · ${esc(wordStatus(x.w))}</span></div>`;
       })
       .join('')}</div>`;

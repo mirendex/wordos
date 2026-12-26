@@ -1,3 +1,4 @@
+import { T } from '../../i18n';
 import { esc, cefr } from '../../lib/scale';
 import { DAY } from '../../core/util';
 import { paint } from '../../core/paint';
@@ -23,39 +24,39 @@ export function diaryView(w: Win): string {
   const d = diaryState();
   if (w.data.busy)
     return `<div class="loadbox"><div class="pix"><i></i><i></i><i></i><i></i><i></i></div>
-    <b>читаю запись</b><span>ищу, что поправить</span><div class="scan"></div></div>`;
+    <b>${T.diary.busy}</b><span>${T.diary.busySub}</span><div class="scan"></div></div>`;
   if (w.data.res) {
     const r = w.data.res;
-    return `<h3 class="h">Разобрано</h3>
+    return `<h3 class="h">${T.diary.checked}</h3>
       <div class="letter"><div class="txt">${esc(r.text)}</div></div>
       ${
         (r.fixes || []).length
-          ? `<div class="note"><b style="font-family:var(--px);font-size:15px">Правки</b>
+          ? `<div class="note"><b style="font-family:var(--px);font-size:15px">${T.diary.fixes}</b>
         ${r.fixes.map((f: { wrong: string; right: string; why?: string }) => `<div class="l"><s>${esc(f.wrong)}</s> → <em>${esc(f.right)}</em><p>${esc(f.why || '')}</p></div>`).join('')}
-        <div class="rowb"><button class="btn sm" data-dsave="1">Убрать в блокнот</button></div></div>`
-          : '<div class="note">Правок нет, записано чисто.</div>'
+        <div class="rowb"><button class="btn sm" data-dsave="1">${T.diary.toNotes}</button></div></div>`
+          : `<div class="note">${T.diary.clean}</div>`
       }
       ${
         r.natural
-          ? `<div class="note" style="background:#E4EDDD"><b style="font-family:var(--px);font-size:15px">Как сказал бы носитель</b>
+          ? `<div class="note" style="background:#E4EDDD"><b style="font-family:var(--px);font-size:15px">${T.diary.native}</b>
         <div class="l">${esc(r.natural)}</div>
-        <div class="rowb"><button class="btn sm" data-speak="${esc(r.natural)}">вслух</button></div></div>`
+        <div class="rowb"><button class="btn sm" data-speak="${esc(r.natural)}">${T.common.aloud}</button></div></div>`
           : ''
       }
-      <div class="rowb"><button class="btn p" data-dnew="1">Новая запись</button></div>`;
+      <div class="rowb"><button class="btn p" data-dnew="1">${T.diary.newEntry}</button></div>`;
   }
   const topic = DTOPIC[new Date().getDate() % DTOPIC.length];
-  return `<h3 class="h">Три строки о себе</h3>
-    <p class="sub">Пиши как умеешь, ошибки не страшны.</p>
-    <div class="note" style="margin-top:10px"><div class="l">подсказка дня: <b>${esc(topic)}</b></div></div>
+  return `<h3 class="h">${T.diary.title}</h3>
+    <p class="sub">${T.diary.sub}</p>
+    <div class="note" style="margin-top:10px"><div class="l">${T.diary.prompt}<b>${esc(topic)}</b></div></div>
     <textarea class="ta" data-diary placeholder="Write a few lines in English">${esc(d.draft || '')}</textarea>
-    ${d.draft ? '<p class="sub">черновик сохранён — если выйдешь из приложения, текст никуда не денется</p>' : ''}
-    <div class="rowb"><button class="btn p" data-dcheck="1">Записать</button>
-      <span class="sub" style="align-self:center">записей: ${d.items.length}</span></div>
+    ${d.draft ? `<p class="sub">${T.common.draftSaved}</p>` : ''}
+    <div class="rowb"><button class="btn p" data-dcheck="1">${T.diary.save}</button>
+      <span class="sub" style="align-self:center">${T.diary.entries(d.items.length)}</span></div>
     ${d.err ? `<div class="note"><div class="l">${esc(d.err)}</div></div>` : ''}
     ${
       d.items.length
-        ? `<h3 class="h" style="margin-top:18px">Раньше</h3>
+        ? `<h3 class="h" style="margin-top:18px">${T.diary.earlier}</h3>
       ${d.items
         .slice(-5)
         .reverse()
@@ -63,7 +64,7 @@ export function diaryView(w: Win): string {
           (x: { text: string; date: string; n: number }) =>
             `<div class="item"><div>
         <span class="en">${esc(x.text.slice(0, 90))}${x.text.length > 90 ? '...' : ''}</span>
-        <div class="ru">${esc(x.date)} · правок: ${x.n}</div></div></div>`,
+        <div class="ru">${esc(x.date)} · ${T.diary.fixCount(x.n)}</div></div></div>`,
         )
         .join('')}`
         : ''
@@ -76,7 +77,7 @@ export async function diaryCheck(): Promise<void> {
   const ta = document.querySelector('textarea[data-diary]') as HTMLTextAreaElement | null;
   const text = (ta ? ta.value : '').trim();
   if (!text) {
-    d.err = 'Пусто, напиши хотя бы строку.';
+    d.err = T.diary.empty;
     paint(true);
     return;
   }
@@ -85,12 +86,7 @@ export async function diaryCheck(): Promise<void> {
   d.err = '';
   paint(true);
   try {
-    const r =
-      await ask(`Ученик, изучающий английский, уровня ${cefr(S.level)}, написал запись в дневник по-английски.
-Текст: """${text}"""
-Мягко поправь: лови то, что мешает понять или звучит неестественно, стиль не души.
-Формат ответа:
-{"fixes":[{"wrong":"точная цитата","right":"исправление","why":"по-русски, до 8 слов"}],"natural":"как написал бы носитель, 1-2 предложения","level":число от 0 до 100, оценка уровня английского по этому тексту}`);
+    const r = await ask(T.ai.diary(cefr(S.level), text));
     const fixes = (Array.isArray(r.fixes) ? r.fixes : []).filter(
       (f: { wrong?: string; right?: string }) => f && f.wrong && f.right,
     );
@@ -106,7 +102,7 @@ export async function diaryCheck(): Promise<void> {
     recalcLevel();
     save();
   } catch (e) {
-    d.err = (e as Error).message || 'не вышло';
+    d.err = (e as Error).message || T.err.failed;
   }
   w.data.busy = false;
   paint();

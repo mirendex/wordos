@@ -1,3 +1,4 @@
+import { T } from '../i18n';
 import { checkAnswer } from '../lib/text';
 import { S } from '../core/persist';
 import { paint } from '../core/paint';
@@ -24,12 +25,12 @@ export async function listen(): Promise<void> {
     try {
       const av = await P.available();
       if (!(av && (av.available || av.speechRecognition))) {
-        dialog({ title: 'голос', text: 'На этом телефоне распознавание речи не работает.' });
+        dialog({ title: T.voice.title, text: T.voice.noRecognition });
         return;
       }
       const perm = await P.requestPermissions();
       if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
-        dialog({ title: 'голос', text: 'Нужно разрешение на микрофон.' });
+        dialog({ title: T.voice.title, text: T.voice.needMic });
         return;
       }
       v.rec = true;
@@ -51,14 +52,14 @@ export async function listen(): Promise<void> {
     } catch (e) {
       v.rec = false;
       dialog({
-        title: 'голос',
-        text: 'Не расслышал: ' + (((e as Error) && (e as Error).message) || 'ошибка'),
+        title: T.voice.title,
+        text: T.voice.didntHear((e as Error)?.message || T.err.generic),
       });
     }
     return;
   }
   if (!SR) {
-    dialog({ title: 'голос', text: 'Этот браузер не умеет распознавать речь.' });
+    dialog({ title: T.voice.title, text: T.voice.noRecognitionBrowser });
     return;
   }
   try {
@@ -122,12 +123,12 @@ export async function listenFree(inputId: string, submitSelector: string): Promi
     try {
       const av = await P.available();
       if (!(av && (av.available || av.speechRecognition))) {
-        dialog({ title: 'голос', text: 'На этом телефоне распознавание речи не работает.' });
+        dialog({ title: T.voice.title, text: T.voice.noRecognition });
         return;
       }
       const perm = await P.requestPermissions();
       if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
-        dialog({ title: 'голос', text: 'Нужно разрешение на микрофон.' });
+        dialog({ title: T.voice.title, text: T.voice.needMic });
         return;
       }
       const res = await P.start({ language: 'en-US', maxResults: 1, partialResults: false, popup: false });
@@ -136,14 +137,14 @@ export async function listenFree(inputId: string, submitSelector: string): Promi
       fill(String(alts[0] || '').trim());
     } catch (e) {
       dialog({
-        title: 'голос',
-        text: 'Не расслышал: ' + (((e as Error) && (e as Error).message) || 'ошибка'),
+        title: T.voice.title,
+        text: T.voice.didntHear((e as Error)?.message || T.err.generic),
       });
     }
     return;
   }
   if (!SR) {
-    dialog({ title: 'голос', text: 'Этот браузер не умеет распознавать речь.' });
+    dialog({ title: T.voice.title, text: T.voice.noRecognitionBrowser });
     return;
   }
   try {
@@ -237,11 +238,8 @@ export function speak(x: string): void {
         if (!ttsWarned) {
           ttsWarned = true;
           dialog({
-            title: 'звук',
-            text:
-              'Не получилось озвучить: ' +
-              ((e && e.message) || 'нет английского голоса') +
-              '. Зайди в настройки Android → Язык и ввод → Синтез речи и скачай English (US).',
+            title: T.voice.soundTitle,
+            text: T.voice.ttsFailed(e?.message || T.voice.noEnglishVoice),
           });
         }
       });
@@ -249,7 +247,7 @@ export function speak(x: string): void {
     return;
   }
   try {
-    if (!window.speechSynthesis) throw new Error('нет синтеза речи');
+    if (!window.speechSynthesis) throw new Error('no speech synthesis');
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = rate;
@@ -264,7 +262,7 @@ export function speak(x: string): void {
   } catch {
     if (!ttsWarned) {
       ttsWarned = true;
-      dialog({ title: 'звук', text: 'На этом телефоне озвучка не работает.' });
+      dialog({ title: T.voice.soundTitle, text: T.voice.noTts });
     }
   }
 }
